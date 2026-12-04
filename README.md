@@ -3,7 +3,7 @@
 Agent skills, installable with [npx skills](https://github.com/vercel-labs/skills):
 
 ```sh
-npx skills add <owner>/skills --skill straitjacket -g
+npx skills add youdoof/skills --skill straitjacket -g
 ```
 
 ## skills/straitjacket
