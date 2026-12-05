@@ -1,6 +1,6 @@
 ---
 name: straitjacket
-description: Fit a codebase with a straitjacket: strict type check, lint, tests, format, one-command verify and CI, so broken code cannot land. Use when starting a project, when type checking, linting, tests, format, or CI are missing or loose, or mid-feature when the gates cannot catch what the feature could break.
+description: "Fit a codebase with a straitjacket: strict type check, lint, tests, format, one-command verify and CI, so broken code cannot land. Use when starting a project, when type checking, linting, tests, format, or CI are missing or loose, or mid-feature when the gates cannot catch what the feature could break."
 ---
 
 # Straitjacket
