@@ -1,0 +1,19 @@
+#!/bin/bash
+# pre-commit for the skills repo: the repo gate, plus the global
+# public-surface guard when installed (see ~/Documents/AGENTS.md).
+set -u
+HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+status=0
+
+"$HOOK_DIR/scripts/check.sh" || status=1
+
+GUARD="$HOME/Documents/pcm-lang-guard/check-public.sh"
+if [ -x "$GUARD" ]; then
+    staged=$(git -C "$HOOK_DIR" diff --cached --name-only --diff-filter=ACM)
+    if [ -n "$staged" ]; then
+        # shellcheck disable=SC2086
+        "$GUARD" $staged || status=1
+    fi
+fi
+
+exit $status
