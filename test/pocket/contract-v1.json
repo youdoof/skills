@@ -32,6 +32,19 @@
       "reason": "null",
       "status": "string",
       "text": "string"
+    },
+    "list": {
+      "tickets": "array",
+      "counts": "object"
     }
+  },
+  "listTicket": {
+    "ticket": "number",
+    "file": "string",
+    "title": "string",
+    "state": "string",
+    "kind": "string",
+    "blockedBy": "array",
+    "openBlockers": "array"
   }
 }

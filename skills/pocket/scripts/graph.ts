@@ -1,4 +1,4 @@
-import type { Claim, Status, Ticket, TicketFile } from "./ticket.ts";
+import { CLOSING_REASONS, type Claim, type Ticket, type TicketFile } from "./ticket.ts";
 
 /** A blocker closed for a reason other than resolved, flagged on dependents. */
 export interface Flag {
@@ -51,12 +51,7 @@ export function claimedBy(claim: Claim, now: Date): string {
 export function frontier(tickets: readonly TicketFile[], now: Date): Frontier {
   const byNumber = new Map(tickets.map((t) => [t.number, t]));
 
-  /** A blocker is cleared once it is closed for any reason. */
-  const openBlockers = (t: Ticket): number[] =>
-    t.blockedBy.filter((n) => {
-      const blocker = byNumber.get(n);
-      return blocker?.parsed !== true || blocker.status === "open";
-    });
+  const openBlockers = (t: Ticket): number[] => openBlockersOf(t, byNumber);
 
   const flags = (t: Ticket): Flag[] =>
     t.blockedBy.flatMap((n) => {
@@ -117,9 +112,30 @@ export function frontier(tickets: readonly TicketFile[], now: Date): Frontier {
   return { entries, explanation };
 }
 
-/** One ticket's derived state word: frontier, claimed, blocked, triage, unparseable or its closing reason. */
-export type State =
-  "frontier" | "claimed" | "blocked" | "triage" | "unparseable" | Exclude<Status, "open">;
+/**
+ * A ticket's open blockers: a blocker is cleared once it is closed for any
+ * reason; unknown and unparseable blockers stay open.
+ */
+export function openBlockersOf(t: Ticket, byNumber: ReadonlyMap<number, TicketFile>): number[] {
+  return t.blockedBy.filter((n) => {
+    const blocker = byNumber.get(n);
+    return blocker?.parsed !== true || blocker.status === "open";
+  });
+}
+
+/**
+ * Every derived state word — frontier, claimed, blocked, triage, unparseable
+ * or a closing reason — in the order list footers count them.
+ */
+export const STATES = [
+  "frontier",
+  "claimed",
+  "blocked",
+  "triage",
+  "unparseable",
+  ...CLOSING_REASONS,
+] as const;
+export type State = (typeof STATES)[number];
 
 export interface Derived {
   state: State;
@@ -127,17 +143,31 @@ export interface Derived {
   openBlockers: number[];
 }
 
-/** Derive one ticket's state against the rest of its effort. A claim outranks blockers. */
-export function derive(t: TicketFile, tickets: readonly TicketFile[]): Derived {
+export interface TicketState extends Derived {
+  ticket: TicketFile;
+}
+
+/**
+ * The one state rule. For an open ticket a claim wins over open blockers, and
+ * open blockers win over a triage Role.
+ */
+function stateOf(t: TicketFile, byNumber: ReadonlyMap<number, TicketFile>): Derived {
   if (!t.parsed) return { state: "unparseable", openBlockers: [] };
-  const byNumber = new Map(tickets.map((other) => [other.number, other]));
-  const openBlockers = t.blockedBy.filter((n) => {
-    const blocker = byNumber.get(n);
-    return blocker?.parsed !== true || blocker.status === "open";
-  });
+  const openBlockers = openBlockersOf(t, byNumber);
   if (t.status !== "open") return { state: t.status, openBlockers };
   if (t.claim !== undefined) return { state: "claimed", openBlockers };
   if (openBlockers.length > 0) return { state: "blocked", openBlockers };
   if (!TAKEABLE_ROLES.has(t.role)) return { state: "triage", openBlockers };
   return { state: "frontier", openBlockers };
+}
+
+/** Derive one ticket's state against the rest of its effort. */
+export function derive(t: TicketFile, tickets: readonly TicketFile[]): Derived {
+  return stateOf(t, new Map(tickets.map((other) => [other.number, other])));
+}
+
+/** One derived state per ticket, in input order. */
+export function ticketStates(tickets: readonly TicketFile[]): TicketState[] {
+  const byNumber = new Map(tickets.map((t) => [t.number, t]));
+  return tickets.map((t) => ({ ticket: t, ...stateOf(t, byNumber) }));
 }

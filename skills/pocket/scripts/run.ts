@@ -3,8 +3,9 @@ import type { Command, GlobalFlags } from "./command.ts";
 import { PocketError, usageError } from "./errors.ts";
 import { frontierCommand } from "./frontier.ts";
 import { helpCommand } from "./help.ts";
-import { showCommand } from "./show.ts";
+import { listCommand } from "./list.ts";
 import { renderError, renderSuccess } from "./output.ts";
+import { showCommand } from "./show.ts";
 
 export interface RunOptions {
   cwd: string;
@@ -31,7 +32,7 @@ const GLOBAL_FLAGS: readonly FlagSpec[] = [
 
 const commands = new Map<string, Command>();
 const lookup = (name: string): Command | undefined => commands.get(name);
-for (const command of [helpCommand(lookup), frontierCommand, showCommand]) {
+for (const command of [helpCommand(lookup), frontierCommand, showCommand, listCommand]) {
   commands.set(command.name, command);
 }
 
