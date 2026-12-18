@@ -34,11 +34,16 @@ export interface TicketFields {
   created?: string;
   closed?: string;
   body?: string;
+  /** Put the header on the line right after the title, with no blank line. */
+  tight?: boolean;
 }
 
-/** A canonical ticket file: `# title`, the header in fixed key order, a body. */
+/**
+ * A canonical ticket file: `# title`, one blank line, the header in fixed key
+ * order, a body. `tight` drops the blank line under the title.
+ */
 export function ticket(fields: TicketFields): string {
-  const lines = [`# ${fields.title}`];
+  const lines = fields.tight === true ? [`# ${fields.title}`] : [`# ${fields.title}`, ""];
   const header: [string, string | undefined][] = [
     ["Type", fields.type],
     ["Role", fields.role],

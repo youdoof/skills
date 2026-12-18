@@ -154,7 +154,11 @@ void test("the strict reader leaves anything outside the canonical grammar unpar
       "# T\nStatus: open\nBlocked by: none\nCreated: 18/12/2026\n",
       "Created: bad date 18/12/2026",
     ],
-    ["bold dialect", "# T\n\n**Status:** open\n**Blocked by:** none\n", "missing Status"],
+    [
+      "bold dialect",
+      "# T\n\n**Status:** open\n**Blocked by:** none\n",
+      'line 3: expected "Key: value"',
+    ],
   ];
   for (const [name, text, reason] of cases) {
     const root = tree(t, {

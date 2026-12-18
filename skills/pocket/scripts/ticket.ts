@@ -28,6 +28,12 @@ export interface Ticket {
   /** Path relative to the effort, e.g. `issues/07-slug.md`. */
   file: string;
   title: string;
+  /**
+   * False when the header sits on the line right after `# <title>`. Otherwise
+   * (true, or left out for a new ticket) one blank line separates them: the
+   * canonical shape.
+   */
+  headerGap?: boolean;
   type: string | undefined;
   role: Role | undefined;
   status: Status;
@@ -104,11 +110,12 @@ function parseClaim(value: string): Claim {
   return { human, session, time };
 }
 
-function readHeader(lines: readonly string[]): Map<Key, string> {
+/** Read header lines; `first` is the 1-based line number of `lines[0]`. */
+function readHeader(lines: readonly string[], first: number): Map<Key, string> {
   const header = new Map<Key, string>();
   let last = -1;
   for (const [index, line] of lines.entries()) {
-    const at = `line ${String(index + 2)}`;
+    const at = `line ${String(index + first)}`;
     const colon = line.indexOf(": ");
     const key = colon === -1 ? line : line.slice(0, colon);
     if (colon === -1) throw new ReadError(`${at}: expected "Key: value"`);
@@ -131,9 +138,16 @@ function parse(number: number, file: string, text: string): Ticket {
   if (!h1.startsWith("# ") || h1.slice(2).trim() === "") {
     throw new ReadError('line 1: expected "# <title>"');
   }
-  const end = lines.findIndex((line, index) => index > 0 && line.trim() === "");
+  // The header is the first block after the title: on the next line or after
+  // exactly one blank line. It ends at the first blank line after it starts.
+  const gap = lines[1]?.trim() === "";
+  const headerStart = gap ? 2 : 1;
+  if (gap && lines[headerStart]?.trim() === "") {
+    throw new ReadError(`line ${String(headerStart + 1)}: expected the header after "# <title>"`);
+  }
+  const end = lines.findIndex((line, index) => index >= headerStart && line.trim() === "");
   const headerEnd = end === -1 ? lines.length : end;
-  const header = readHeader(lines.slice(1, headerEnd));
+  const header = readHeader(lines.slice(headerStart, headerEnd), headerStart + 1);
 
   const type = header.get("Type");
   if (type !== undefined && !includes(TYPES, type)) throw new ReadError(`Type: unknown ${type}`);
@@ -166,6 +180,7 @@ function parse(number: number, file: string, text: string): Ticket {
     number,
     file,
     title: h1.slice(2).trim(),
+    headerGap: gap,
     type,
     role,
     status,
