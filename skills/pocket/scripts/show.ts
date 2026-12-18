@@ -4,7 +4,7 @@ import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
 import { claimedBy, derive, ticketNumber } from "./graph.ts";
 import { claimJson } from "./holder.ts";
-import type { TicketFile } from "./ticket.ts";
+import { reasonText, type TicketFile } from "./ticket.ts";
 
 const USAGE = `usage: pocket show <N> [-e <effort>] [--json]
 
@@ -20,7 +20,7 @@ An unparseable ticket says so in the status line and still prints its file.
 function statusLine(t: TicketFile, tickets: readonly TicketFile[], now: Date): string {
   const { state, openBlockers } = derive(t, tickets);
   let words: string = state;
-  if (!t.parsed) words = `unparseable: ${t.reason}`;
+  if (!t.parsed) words = `unparseable: ${reasonText(t.reason)}`;
   else if (t.claim !== undefined) words = claimedBy(t.claim, now);
   else if (state === "triage") words = `triage ${t.role ?? ""}`;
   else if (state === "superseded") words = `superseded by ${ticketNumber(Number(t.supersededBy))}`;
@@ -57,7 +57,7 @@ export const showCommand: Command = {
         state,
         claim: claim === undefined ? null : claimJson(claim, options.now),
         openBlockers,
-        reason: found.parsed ? null : found.reason,
+        reason: found.parsed ? null : reasonText(found.reason),
         status,
         text,
       },

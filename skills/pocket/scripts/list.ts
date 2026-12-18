@@ -13,7 +13,7 @@ import {
   type TicketState,
 } from "./graph.ts";
 import { claimJson } from "./holder.ts";
-import { CLOSING_REASONS, readEffort } from "./ticket.ts";
+import { CLOSING_REASONS, readEffort, readWarnings } from "./ticket.ts";
 
 const USAGE = `usage: pocket list [effort] [--open] [--state a,b] [--json]
 
@@ -149,9 +149,7 @@ export const listCommand: Command = {
     const effort = currentEffort(options.cwd, named, "list", options.env);
     const tickets = readEffort(effort);
     const states = ticketStates(tickets).filter((s) => keep(s.state));
-    const warnings = tickets.flatMap((t) =>
-      t.parsed ? [] : [`${t.file}: unparseable: ${t.reason}`],
-    );
+    const warnings = readWarnings(tickets);
     const text =
       table(
         states.map((s) => row(s, options.now)),

@@ -2,7 +2,7 @@ import type { Command } from "./command.ts";
 import { currentEffort } from "./effort.ts";
 import { claimedSince, frontier, ticketNumber, type FrontierEntry } from "./graph.ts";
 import { claimJson, holds, resolveHolder, type Holder } from "./holder.ts";
-import { readEffort, type Ticket, type TicketFile } from "./ticket.ts";
+import { readEffort, readWarnings, type Ticket, type TicketFile } from "./ticket.ts";
 
 const USAGE = `usage: pocket frontier [--mine] [-e <effort>] [--as <name>] [--json]
 
@@ -68,9 +68,7 @@ export const frontierCommand: Command = {
       : undefined;
     const effort = currentEffort(options.cwd, global.effort, "frontier", options.env);
     const tickets = readEffort(effort);
-    const warnings = tickets.flatMap((t) =>
-      t.parsed ? [] : [`${t.file}: unparseable: ${t.reason}`],
-    );
+    const warnings = readWarnings(tickets);
     if (holder !== undefined) {
       const held = mine(tickets, holder);
       return Promise.resolve({

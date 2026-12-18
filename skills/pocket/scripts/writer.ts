@@ -1,4 +1,4 @@
-import { readTicket, type Claim, type Ticket } from "./ticket.ts";
+import { readTicket, reasonText, type Claim, type Ticket } from "./ticket.ts";
 
 /** Ticket numbers are written with at least two digits. */
 function padded(number: number): string {
@@ -61,7 +61,7 @@ export function invalidTicket(t: Ticket): string | undefined {
   if (t.blockedBy.includes(t.number)) return "a ticket cannot block itself";
   const text = writeTicket(t);
   const back = readTicket(t.number, t.file, text);
-  if (!back.parsed) return `writes unreadable text: ${back.reason}`;
+  if (!back.parsed) return `writes unreadable text: ${reasonText(back.reason)}`;
   if (writeTicket(back) !== text) return "writes text that does not read back canonically";
   return undefined;
 }

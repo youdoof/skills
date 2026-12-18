@@ -200,7 +200,7 @@ function checkGraph(tickets: readonly TicketFile[], texts: ReadonlyMap<string, s
   const blockedByLine = new Map<number, { file: string; line: number | null }>();
   for (const t of tickets) {
     if (!t.parsed) {
-      if (t.reason !== "duplicate ticket number") continue;
+      if (t.reason.code !== "duplicate-number") continue;
       const others = tickets.filter((o) => o.number === t.number && o.file !== t.file);
       findings.push({
         code: "duplicate-number",
@@ -245,9 +245,6 @@ function checkGraph(tickets: readonly TicketFile[], texts: ReadonlyMap<string, s
 
 const STALE_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Reader failures that the header findings already report. */
-const COVERED_REASONS = /unknown key|^duplicate ticket number$/;
-
 /**
  * Why an unparseable ticket failed, from its raw header: unknown keys,
  * `Labels:` lines and keys out of order are named; any other failure is
@@ -278,14 +275,14 @@ function checkUnparseable(t: TicketFile & { parsed: false }, header: readonly He
     }
     latest = { key, position };
   }
-  if (!COVERED_REASONS.test(t.reason)) {
-    const match = /^line (\d+): (.*)$/.exec(t.reason);
+  // Unknown keys and duplicate numbers are already reported under their own codes.
+  if (t.reason.code === "unparseable") {
     findings.push({
       code: "unparseable",
       ticket: t.number,
       file: t.file,
-      line: match?.[1] === undefined ? null : Number(match[1]),
-      message: `unparseable: ${match?.[2] ?? t.reason}`,
+      line: t.reason.line,
+      message: `unparseable: ${t.reason.text}`,
     });
   }
   return findings;
