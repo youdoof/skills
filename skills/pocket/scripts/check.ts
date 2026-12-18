@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, normalize, relative } from "node:path";
 import type { Command } from "./command.ts";
 import { currentEffort } from "./effort.ts";
 import { EXIT } from "./errors.ts";
 import { claimedBy, ticketNumber } from "./graph.ts";
-import { KEYS, readEffort, type Ticket, type TicketFile } from "./ticket.ts";
+import { FILENAME, KEYS, readEffort, type Ticket, type TicketFile } from "./ticket.ts";
 
 export type Severity = "error" | "warning";
 
@@ -28,6 +28,10 @@ export const FINDINGS = {
   "blocker-order": { severity: "warning", fixable: false },
   "stale-claim": { severity: "warning", fixable: false },
   "missing-created": { severity: "warning", fixable: false },
+  "broken-map-link": { severity: "warning", fixable: false },
+  "missing-map-heading": { severity: "warning", fixable: false },
+  "misspelled-map-heading": { severity: "warning", fixable: false },
+  "missing-decision-pointer": { severity: "warning", fixable: false },
 } as const satisfies Record<string, { severity: Severity; fixable: boolean }>;
 
 export type Code = keyof typeof FINDINGS;
@@ -306,6 +310,104 @@ function checkFields(t: Ticket, header: readonly HeaderLine[], now: Date): Raw[]
   return findings;
 }
 
+/** The map's standard headings, in order. Fog stays prose: only these are checked. */
+const MAP_HEADINGS = [
+  "Destination",
+  "Notes",
+  "Decisions so far",
+  "Not yet specified",
+  "Out of scope",
+] as const;
+
+/** Edit distance, for spotting a misspelled heading. */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (const [i, ca] of Array.from(a).entries()) {
+    const next = [i + 1];
+    for (const [j, cb] of Array.from(b).entries()) {
+      next.push(
+        Math.min((row[j + 1] ?? 0) + 1, (next[j] ?? 0) + 1, (row[j] ?? 0) + (ca === cb ? 0 : 1)),
+      );
+    }
+    row = next;
+  }
+  return row[b.length] ?? 0;
+}
+
+/** The standard heading `text` is a misspelling of, if any. */
+function misspelling(text: string): string | undefined {
+  const folded = text.toLowerCase().replace(/\s+/g, " ").trim();
+  return MAP_HEADINGS.find((h) => distance(folded, h.toLowerCase()) <= 2);
+}
+
+interface MapLink {
+  /** Effort-relative path of a link into `issues/`, fragment dropped. */
+  target: string;
+  line: number;
+}
+
+function checkMap(dir: string, tickets: readonly TicketFile[]): Raw[] {
+  const file = "map.md";
+  if (!existsSync(join(dir, file))) return [];
+  const lines = readFileSync(join(dir, file), "utf8").split("\n");
+  const findings: Raw[] = [];
+  const add = (code: Code, ticket: number | null, line: number | null, message: string): void => {
+    findings.push({ code, ticket, file, line, message });
+  };
+
+  /** Each standard heading's line, found as written or misspelled. */
+  const found = new Map<string, number>();
+  const sections: { heading: string | undefined; start: number }[] = [];
+  const links: (MapLink & { section: string | undefined })[] = [];
+  for (const [index, text] of lines.entries()) {
+    const line = index + 1;
+    const h2 = /^## (.*)$/.exec(text)?.[1]?.trim();
+    if (h2 !== undefined) {
+      const standard = (MAP_HEADINGS as readonly string[]).includes(h2) ? h2 : misspelling(h2);
+      if (standard !== undefined && standard !== h2) {
+        add("misspelled-map-heading", null, line, `"## ${h2}" should read "## ${standard}"`);
+      }
+      if (standard !== undefined && !found.has(standard)) found.set(standard, line);
+      sections.push({ heading: standard, start: line });
+      continue;
+    }
+    for (const match of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+      const href = (match[1] ?? "").split("#")[0] ?? "";
+      if (href === "" || /^[a-z][a-z0-9+.-]*:/i.test(href)) continue;
+      const target = normalize(href);
+      if (!target.startsWith("issues/")) continue;
+      links.push({ target, line, section: sections.at(-1)?.heading });
+    }
+  }
+  for (const heading of MAP_HEADINGS) {
+    if (!found.has(heading)) add("missing-map-heading", null, null, `no "## ${heading}" heading`);
+  }
+  for (const { target, line } of links) {
+    if (existsSync(join(dir, target))) continue;
+    const number = FILENAME.exec(target.slice("issues/".length))?.[1];
+    add(
+      "broken-map-link",
+      number === undefined ? null : Number(number),
+      line,
+      `link to ${target}, which does not exist`,
+    );
+  }
+  const pointed = new Set(
+    links.filter((l) => l.section === "Decisions so far").map((l) => l.target),
+  );
+  for (const t of tickets) {
+    if (!t.parsed || t.type === undefined || t.status !== "resolved" || pointed.has(t.file))
+      continue;
+    add(
+      "missing-decision-pointer",
+      t.number,
+      found.get("Decisions so far") ?? null,
+      `resolved decision ${ticketNumber(t.number)} has no pointer under ## Decisions so far`,
+    );
+  }
+  return findings;
+}
+
 /** Every finding for one effort directory, in file then line order. */
 export function checkEffort(dir: string, label: string, now: Date): Finding[] {
   const tickets = readEffort(dir);
@@ -316,6 +418,7 @@ export function checkEffort(dir: string, label: string, now: Date): Finding[] {
     raw.push(...checkHeader(t, header));
     if (t.parsed) raw.push(...checkFields(t, header, now));
   }
+  raw.push(...checkMap(dir, tickets));
   return raw
     .map(({ code, ticket, file, line, message }) => ({
       severity: FINDINGS[code].severity,

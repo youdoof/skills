@@ -56,6 +56,68 @@ void test("warnings alone exit 0", async (t) => {
   });
 });
 
+/** A map with the five standard headings; `decisions` fills Decisions so far (line 13 on). */
+function map({ decisions = "" }: { decisions?: string }): string {
+  return [
+    "# Map: a garden",
+    "",
+    "## Destination",
+    "",
+    "A garden.",
+    "",
+    "## Notes",
+    "",
+    "- See [the glossary](GLOSSARY.md).",
+    "",
+    "## Decisions so far",
+    "",
+    decisions,
+    "",
+    "## Not yet specified",
+    "",
+    "## Out of scope",
+    "",
+    "- A pool.",
+    "",
+  ].join("\n");
+}
+
+void test("check takes several efforts and labels each finding with its effort", async (t) => {
+  const root = tree(t, {
+    "plans/a/issues/01-one.md": ticket({ title: "One" }),
+    "plans/b/issues/01-one.md": ticket({ title: "One", blockedBy: "04" }),
+    "plans/b/map.md": "# Map: b\n",
+  });
+  const result = await pocket(["check", "plans/a", "plans/b", "--json"], { cwd: root });
+  const envelope = JSON.parse(result.stdout) as { findings: Finding[]; counts: unknown };
+  assert.equal(result.code, 1);
+  assert.deepEqual(
+    envelope.findings.map((f) => `${f.effort} ${f.file} ${f.code}`),
+    [
+      "plans/b issues/01-one.md unknown-blocker",
+      ...["Destination", "Notes", "Decisions so far", "Not yet specified", "Out of scope"].map(
+        () => "plans/b map.md missing-map-heading",
+      ),
+    ],
+  );
+  assert.deepEqual(envelope.counts, { error: 1, warning: 5 });
+  const text = await pocket(["check", "plans/a", "plans/b"], { cwd: root });
+  assert.equal(
+    text.stdout.split("\n")[0],
+    "plans/b/issues/01-one.md:3: error unknown-blocker: blocked by 04, which is not a ticket here",
+  );
+});
+
+void test("check on a path that is not an effort is refused", async (t) => {
+  const root = tree(t, { "issues/01-one.md": ticket({ title: "One" }), "notes/x.txt": "" });
+  const result = await pocket(["check", "notes"], { cwd: root });
+  assert.deepEqual(result, {
+    stdout: "",
+    stderr: "pocket: check: not an effort: notes\ntry: pocket -e <effort> check\n",
+    code: 1,
+  });
+});
+
 const ANSWER = "## Answer\n\nDone.\n";
 
 interface Expected {
@@ -391,6 +453,104 @@ const cases: Case[] = [
         file: "issues/04-d.md",
         line: 3,
         message: "Blocked by should read 01, 03",
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "broken-map-link",
+    name: "a map link to a ticket file that does not exist",
+    files: {
+      "map.md": map({
+        decisions: "- [Gate](issues/02-gate.md): open it\n- [Roof](issues/09-roof.md#answer): flat",
+      }),
+      "issues/02-gate.md": ticket({
+        title: "Gate",
+        type: "grilling",
+        status: "resolved",
+        body: ANSWER,
+      }),
+    },
+    expect: [
+      {
+        severity: "warning",
+        ticket: 9,
+        file: "map.md",
+        line: 14,
+        message: "link to issues/09-roof.md, which does not exist",
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "missing-map-heading",
+    name: "a standard map heading that is absent",
+    files: { "map.md": map({}).replace("## Not yet specified\n\n", "") },
+    expect: [
+      {
+        severity: "warning",
+        ticket: null,
+        file: "map.md",
+        line: null,
+        message: 'no "## Not yet specified" heading',
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "misspelled-map-heading",
+    name: "a standard map heading spelled differently",
+    files: {
+      "map.md": map({})
+        .replace("## Decisions so far", "## Decisions So Far")
+        .replace("## Out of scope", "## Out of scop"),
+    },
+    expect: [
+      {
+        severity: "warning",
+        ticket: null,
+        file: "map.md",
+        line: 11,
+        message: '"## Decisions So Far" should read "## Decisions so far"',
+        fixable: false,
+      },
+      {
+        severity: "warning",
+        ticket: null,
+        file: "map.md",
+        line: 17,
+        message: '"## Out of scop" should read "## Out of scope"',
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "missing-decision-pointer",
+    name: "a resolved Decision ticket the map does not point at",
+    files: {
+      "map.md": map({ decisions: "- [Gate](issues/02-gate.md): open it" }),
+      "issues/02-gate.md": ticket({
+        title: "Gate",
+        type: "grilling",
+        status: "resolved",
+        body: ANSWER,
+      }),
+      "issues/03-roof.md": ticket({
+        title: "Roof",
+        type: "research",
+        status: "resolved",
+        body: ANSWER,
+      }),
+      "issues/04-door.md": ticket({ title: "Door", type: "task", status: "wontfix", body: ANSWER }),
+      "issues/05-wall.md": ticket({ title: "Wall", status: "resolved", body: ANSWER }),
+    },
+    expect: [
+      {
+        severity: "warning",
+        ticket: 3,
+        file: "map.md",
+        line: 11,
+        message: "resolved decision 03 has no pointer under ## Decisions so far",
         fixable: false,
       },
     ],
