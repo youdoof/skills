@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
 import { commandNames } from "../../skills/pocket/scripts/run.ts";
+import { ticket, tree } from "./fixtures.ts";
 import { pocket } from "./harness.ts";
 
 /**
@@ -22,8 +24,15 @@ const contract = JSON.parse(
 ) as Contract;
 
 /** One `--json` invocation per command that succeeds in a fresh setup. */
-const invocations: Record<string, () => Promise<string>> = {
+const invocations: Record<string, (t: TestContext) => Promise<string>> = {
   help: async () => (await pocket(["help", "--json"])).stdout,
+  frontier: async (t) => {
+    const root = tree(t, {
+      "issues/01-one.md": ticket({ title: "One", status: "wontfix" }),
+      "issues/02-two.md": ticket({ title: "Two", blockedBy: "01" }),
+    });
+    return (await pocket(["frontier", "--json"], { cwd: join(root, "issues") })).stdout;
+  },
 };
 
 function jsonType(value: unknown): string {
@@ -42,8 +51,8 @@ void test("every command is pinned in contract-v1.json and has a contract invoca
 });
 
 for (const [name, invoke] of Object.entries(invocations)) {
-  void test(`${name} --json matches contract-v1.json`, async () => {
-    const envelope = JSON.parse(await invoke()) as Record<string, unknown>;
+  void test(`${name} --json matches contract-v1.json`, async (t) => {
+    const envelope = JSON.parse(await invoke(t)) as Record<string, unknown>;
     assert.deepEqual(shapeOf(envelope), { ...contract.envelope, ...contract.commands[name] });
     assert.equal(envelope["command"], name);
     assert.equal(envelope["ok"], true);
