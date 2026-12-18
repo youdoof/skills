@@ -1,3 +1,6 @@
 # Prose stays hand-formatted; Prettier owns code and config.
 *.md
 package-lock.json
+
+# Implementer worktrees and harness state are not ours to gate.
+.claude/
