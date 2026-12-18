@@ -1,4 +1,11 @@
+import { spawnSync } from "node:child_process";
 import { run } from "./run.ts";
+
+/** git `user.name` for the cwd, or undefined if git or the setting is missing. */
+function gitName(): string | undefined {
+  const result = spawnSync("git", ["config", "user.name"], { encoding: "utf8" });
+  return result.status === 0 ? result.stdout.trim() : undefined;
+}
 
 function readStdin(): Promise<string> {
   if (process.stdin.isTTY) return Promise.resolve("");
@@ -21,6 +28,7 @@ export async function main(): Promise<void> {
       stdin: readStdin,
       now: new Date(),
       width: process.stdout.isTTY ? process.stdout.columns : undefined,
+      gitName,
     });
     process.stdout.write(result.stdout);
     process.stderr.write(result.stderr);

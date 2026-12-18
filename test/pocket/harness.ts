@@ -6,6 +6,8 @@ export interface PocketOptions {
   stdin?: string;
   now?: Date;
   width?: number;
+  /** git `user.name`; unset by default. */
+  gitName?: string;
 }
 
 /** Run pocket in-process with deterministic defaults. */
@@ -17,5 +19,6 @@ export function pocket(argv: readonly string[], options: PocketOptions = {}): Pr
     stdin: () => Promise.resolve(stdin),
     now: options.now ?? new Date("2026-12-18T12:00:00Z"),
     width: options.width,
+    gitName: () => options.gitName,
   });
 }

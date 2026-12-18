@@ -33,6 +33,19 @@ export interface Ticket {
   status: Status;
   blockedBy: number[];
   claim: Claim | undefined;
+  /** `Superseded by`, a same-effort ticket number. */
+  supersededBy: number | undefined;
+  /** `Moved to`, a path or URL. */
+  movedTo: string | undefined;
+  /** `Created` date, `YYYY-MM-DD`. */
+  created: string | undefined;
+  /** `Closed` date, `YYYY-MM-DD`. */
+  closed: string | undefined;
+  /**
+   * Everything after the header lines, verbatim: the blank line that ends the
+   * header and the body. The writer appends it unchanged.
+   */
+  rest: string;
 }
 
 /** A ticket file the reader could not read. Counts as blocking. */
@@ -110,12 +123,16 @@ function readHeader(lines: readonly string[]): Map<Key, string> {
 
 function parse(number: number, file: string, text: string): Ticket {
   const lines = text.split("\n");
+  /** Offset just past line `count - 1`'s newline. */
+  const offsetOfLine = (count: number): number =>
+    lines.slice(0, count).reduce((sum, line) => sum + line.length + 1, 0);
   const h1 = lines[0] ?? "";
   if (!h1.startsWith("# ") || h1.slice(2).trim() === "") {
     throw new ReadError('line 1: expected "# <title>"');
   }
   const end = lines.findIndex((line, index) => index > 0 && line.trim() === "");
-  const header = readHeader(lines.slice(1, end === -1 ? lines.length : end));
+  const headerEnd = end === -1 ? lines.length : end;
+  const header = readHeader(lines.slice(1, headerEnd));
 
   const type = header.get("Type");
   if (type !== undefined && !includes(TYPES, type)) throw new ReadError(`Type: unknown ${type}`);
@@ -153,6 +170,11 @@ function parse(number: number, file: string, text: string): Ticket {
     status,
     blockedBy: parseBlockers(blockers),
     claim: claim === undefined ? undefined : parseClaim(claim),
+    supersededBy: superseded === undefined ? undefined : Number(superseded),
+    movedTo: header.get("Moved to"),
+    created: header.get("Created"),
+    closed: header.get("Closed"),
+    rest: text.slice(Math.min(text.length, offsetOfLine(headerEnd))),
   };
 }
 
