@@ -40,7 +40,7 @@ export const claimCommand: Command = {
     const ref = positionals[0] ?? "";
     const what = `claim ${ref}`;
     const holder = resolveHolder(global, options, "claim", `pocket claim ${ref}`);
-    const found = findTicket(ref, options.cwd, global.effort, "claim");
+    const found = findTicket(ref, options.cwd, global.effort, "claim", options.env);
     const label = ticketNumber(found.ticket.number);
     const now = new Date(Math.floor(options.now.getTime() / 60_000) * 60_000);
     const { changed, result } = await writeEffort(found.effort, what, ({ tickets }) => {

@@ -19,6 +19,12 @@ interface Contract {
   commands: Record<string, Shape>;
   /** One element of `list --json` `tickets`, as a parsed ticket with a kind. */
   listTicket: Shape;
+  /** `list --json` outside every effort: the effort summary instead of tickets. */
+  listSummary: Shape;
+  /** One element of a summary's `efforts`. */
+  effortSummary: Shape;
+  /** Keys added to `error` when a per-effort command runs outside every effort. */
+  errorEfforts: Shape;
 }
 
 const contract = JSON.parse(
@@ -97,4 +103,28 @@ void test("a list --json ticket matches contract-v1.json", async (t) => {
     tickets: Record<string, unknown>[];
   };
   assert.deepEqual(envelope.tickets.map(shapeOf), [contract.listTicket]);
+});
+
+function scratchEffort(t: TestContext): string {
+  return tree(t, {
+    ".scratch/alpha/map.md": "# Alpha\n",
+    ".scratch/alpha/issues/01-one.md": ticket({ title: "One", type: "task" }),
+    "src/readme.txt": "",
+  });
+}
+
+void test("list --json outside every effort matches contract-v1.json", async (t) => {
+  const envelope = JSON.parse(
+    (await pocket(["list", "--json"], { cwd: join(scratchEffort(t), "src") })).stdout,
+  ) as Record<string, unknown> & { efforts: Record<string, unknown>[] };
+  assert.deepEqual(shapeOf(envelope), { ...contract.envelope, ...contract.listSummary });
+  assert.deepEqual(envelope.efforts.map(shapeOf), [contract.effortSummary]);
+});
+
+void test("an outside-every-effort error --json matches contract-v1.json", async (t) => {
+  const envelope = JSON.parse(
+    (await pocket(["frontier", "--json"], { cwd: join(scratchEffort(t), "src") })).stdout,
+  ) as { error: Record<string, unknown> & { efforts: Record<string, unknown>[] } };
+  assert.deepEqual(shapeOf(envelope.error), { ...contract.errorDetail, ...contract.errorEfforts });
+  assert.deepEqual(envelope.error.efforts.map(shapeOf), [contract.effortSummary]);
 });
