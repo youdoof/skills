@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
-import { age, claimedBy, derive, ticketNumber } from "./graph.ts";
+import { claimedBy, derive, ticketNumber } from "./graph.ts";
+import { claimJson } from "./holder.ts";
 import type { TicketFile } from "./ticket.ts";
 
 const USAGE = `usage: pocket show <N> [-e <effort>] [--json]
@@ -54,15 +55,7 @@ export const showCommand: Command = {
         file: found.file,
         title: found.parsed ? found.title : null,
         state,
-        claim:
-          claim === undefined
-            ? null
-            : {
-                human: claim.human,
-                session: claim.session,
-                time: `${claim.time.toISOString().slice(0, 16)}Z`,
-                age: age(claim.time, options.now),
-              },
+        claim: claim === undefined ? null : claimJson(claim, options.now),
         openBlockers,
         reason: found.parsed ? null : found.reason,
         status,

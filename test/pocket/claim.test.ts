@@ -119,6 +119,7 @@ void test("claim --json reports the changed file and action", async (t) => {
     ticket: 7,
     holder: { human: "Pat Doe", session: "bot-7" },
     refreshed: false,
+    displaced: null,
     changed: [{ file: "issues/07-sow.md", action: "claimed" }],
   });
 });
@@ -183,4 +184,77 @@ void test("claim addresses a ticket by number or by path; an unknown one is refu
   assert.equal(treeDigest(root), before);
   const byPath = await pocket(["claim", "issues/01-a.md", "--as", "bot-7"], { cwd: root });
   assert.equal(byPath.stdout, "claimed 01 (- [bot-7])\n");
+});
+
+void test("another Holder's claim is refused naming them, its age and the --take-over command", async (t) => {
+  const root = tree(t, {
+    "issues/01-dig-beds.md": ticket({
+      title: "Dig the beds",
+      claim: "Pat Doe [e5f6a7b8] 2026-12-18T09:00Z",
+    }),
+  });
+  const before = treeDigest(root);
+  const result = await pocket(["claim", "1"], { cwd: root, env: SESSION_ENV, gitName: "Pat Doe" });
+  assert.deepEqual(result, {
+    stdout: "",
+    stderr:
+      "pocket: claim 1: claimed by Pat Doe [e5f6a7b8] 3h ago\n" +
+      "try: pocket claim 1 --take-over\n",
+    code: 1,
+  });
+  assert.equal(treeDigest(root), before);
+});
+
+void test("only the session is compared: a different human with your session refreshes the claim", async (t) => {
+  const root = tree(t, {
+    "issues/01-dig-beds.md": ticket({
+      title: "Dig the beds",
+      claim: "Someone Else [a1b2c3d4] 2026-12-18T09:00Z",
+    }),
+  });
+  const result = await pocket(["claim", "1"], { cwd: root, env: SESSION_ENV, gitName: "Pat Doe" });
+  assert.equal(result.stdout, "claimed 01 (Pat Doe [a1b2c3d4], refreshed)\n");
+});
+
+void test("claim --take-over replaces another Holder's claim and reports who was displaced", async (t) => {
+  const root = tree(t, {
+    "issues/01-dig-beds.md": ticket({
+      title: "Dig the beds",
+      claim: "Pat Doe [e5f6a7b8] 2026-12-16T09:00Z",
+    }),
+  });
+  const result = await pocket(["claim", "1", "--take-over"], {
+    cwd: root,
+    env: SESSION_ENV,
+    gitName: "Pat Doe",
+  });
+  assert.deepEqual(result, {
+    stdout: "claimed 01 (Pat Doe [a1b2c3d4]; displaced Pat Doe [e5f6a7b8], claimed 2d ago)\n",
+    stderr: "",
+    code: 0,
+  });
+  assert.match(
+    readFileSync(join(root, "issues/01-dig-beds.md"), "utf8"),
+    /\nClaim: Pat Doe \[a1b2c3d4\] 2026-12-18T12:00Z\n/,
+  );
+});
+
+void test("claim --take-over --json reports the displaced claim; an ordinary claim reports null", async (t) => {
+  const root = tree(t, {
+    "issues/01-a.md": ticket({ title: "A", claim: "Sam Roe [e5f6a7b8] 2026-12-18T09:00Z" }),
+    "issues/02-b.md": ticket({ title: "B" }),
+  });
+  const taken = JSON.parse(
+    (await pocket(["claim", "1", "--take-over", "--json", "--as", "bot-7"], { cwd: root })).stdout,
+  ) as Record<string, unknown>;
+  assert.deepEqual(taken["displaced"], {
+    human: "Sam Roe",
+    session: "e5f6a7b8",
+    time: "2026-12-18T09:00Z",
+    age: "3h",
+  });
+  const plain = JSON.parse(
+    (await pocket(["claim", "2", "--take-over", "--json", "--as", "bot-7"], { cwd: root })).stdout,
+  ) as Record<string, unknown>;
+  assert.equal(plain["displaced"], null);
 });

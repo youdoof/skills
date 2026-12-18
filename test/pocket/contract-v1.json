@@ -41,6 +41,7 @@
       "ticket": "number",
       "holder": "object",
       "refreshed": "boolean",
+      "displaced": "null",
       "changed": "array"
     }
   },

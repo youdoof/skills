@@ -1,17 +1,22 @@
 import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
 import { EXIT, PocketError } from "./errors.ts";
-import { claimedBy, ticketNumber } from "./graph.ts";
-import { resolveHolder } from "./holder.ts";
+import { age, ticketNumber } from "./graph.ts";
+import { claimJson, claimedByOther, holds, resolveHolder } from "./holder.ts";
 import { writeEffort } from "./store.ts";
 import type { Ticket, TicketFile } from "./ticket.ts";
 
-const USAGE = `usage: pocket claim <N | issues/<N>-<slug>.md> [-e <effort>] [--as <name>] [--json]
+const USAGE = `usage: pocket claim <N | issues/<N>-<slug>.md> [--take-over] [-e <effort>] [--as <name>] [--json]
 
 Mark ticket <N> as yours before you start it. The Holder is git user.name
 (- if unset) plus the first 8 characters of CLAUDE_CODE_SESSION_ID, or
---as <name>. Re-claiming your own claim refreshes its timestamp. Prints
-"claimed <N> (<human> [<session>])".
+--as <name>; only the session part is compared. Re-claiming your own claim
+refreshes its timestamp. Prints "claimed <N> (<human> [<session>])".
+
+Another Holder's claim is refused with their name and the claim's age.
+Claims never expire: after /clear your old claim is another Holder's too.
+
+  --take-over   replace another Holder's claim; the receipt names who was displaced
 `;
 
 /** The ticket at `file` in a snapshot read under the lock. */
@@ -34,9 +39,9 @@ function target(tickets: readonly TicketFile[], file: string, what: string): Tic
 export const claimCommand: Command = {
   name: "claim",
   usage: USAGE,
-  flags: [],
+  flags: [{ name: "--take-over", takesValue: false }],
   positionals: { min: 1, max: 1 },
-  run: async ({ positionals, global, options }) => {
+  run: async ({ positionals, flags, global, options }) => {
     const ref = positionals[0] ?? "";
     const what = `claim ${ref}`;
     const holder = resolveHolder(global, options, "claim", `pocket claim ${ref}`);
@@ -53,14 +58,10 @@ export const claimCommand: Command = {
           EXIT.refused,
         );
       }
-      const refreshed = ticket.claim?.session === holder.session;
-      if (ticket.claim !== undefined && !refreshed) {
-        throw new PocketError(
-          what,
-          claimedBy(ticket.claim, options.now),
-          "pocket frontier",
-          EXIT.refused,
-        );
+      const refreshed = holds(holder, ticket.claim);
+      const displaced = refreshed ? undefined : ticket.claim;
+      if (displaced !== undefined && !flags.has("--take-over")) {
+        throw claimedByOther(displaced, options.now, what, `pocket claim ${ref} --take-over`);
       }
       return {
         changes: [
@@ -70,14 +71,25 @@ export const claimCommand: Command = {
             action: "claimed",
           },
         ],
-        result: { refreshed },
+        result: { refreshed, displaced },
       };
     });
-    const who = `${holder.human} [${holder.session}]`;
+    const { refreshed, displaced } = result;
+    let receipt = `${holder.human} [${holder.session}]`;
+    if (refreshed) receipt += ", refreshed";
+    if (displaced !== undefined) {
+      receipt += `; displaced ${displaced.human} [${displaced.session}], claimed ${age(displaced.time, options.now)} ago`;
+    }
     return {
-      text: `claimed ${label} (${who}${result.refreshed ? ", refreshed" : ""})\n`,
+      text: `claimed ${label} (${receipt})\n`,
       warnings: [],
-      data: { ticket: found.ticket.number, holder, refreshed: result.refreshed, changed },
+      data: {
+        ticket: found.ticket.number,
+        holder,
+        refreshed,
+        displaced: displaced === undefined ? null : claimJson(displaced, options.now),
+        changed,
+      },
     };
   },
 };
