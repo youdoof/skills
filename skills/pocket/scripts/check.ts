@@ -28,7 +28,7 @@ export const FINDINGS = {
   "closed-date": { severity: "error", fixable: false },
   "closing-target": { severity: "error", fixable: false },
   "broken-map-link": { severity: "error", fixable: false },
-  "blocker-order": { severity: "warning", fixable: false },
+  "blocker-order": { severity: "warning", fixable: true },
   "stale-claim": { severity: "warning", fixable: false },
   "missing-created": { severity: "warning", fixable: false },
   "missing-map-heading": { severity: "warning", fixable: false },
@@ -38,6 +38,8 @@ export const FINDINGS = {
   "labels-line": { severity: "warning", fixable: true },
   "type-suffix": { severity: "warning", fixable: true },
   "legacy-status": { severity: "warning", fixable: true },
+  "none-spelling": { severity: "warning", fixable: true },
+  "prose-blockers": { severity: "warning", fixable: true },
 } as const satisfies Record<string, { severity: Severity; fixable: boolean }>;
 
 export type Code = keyof typeof FINDINGS;
@@ -320,15 +322,6 @@ function checkFields(t: Ticket, header: readonly HeaderLine[], now: Date): Raw[]
     if (t.status !== status && value !== undefined) {
       add("closing-target", key, `${key} on a ticket that is ${t.status}`);
     }
-  }
-  // The reader sorts and deduplicates blockers; compare with what is written.
-  const written = header.find((h) => h.key === "Blocked by")?.value ?? "none";
-  if (written !== "none" && written.split(", ").map(Number).join() !== t.blockedBy.join()) {
-    add(
-      "blocker-order",
-      "Blocked by",
-      `Blocked by should read ${t.blockedBy.map(ticketNumber).join(", ")}`,
-    );
   }
   if (t.claim?.time !== undefined && now.getTime() - t.claim.time.getTime() > STALE_MS) {
     add("stale-claim", "Claim", claimedBy(t.claim, now));

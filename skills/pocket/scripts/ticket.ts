@@ -125,13 +125,76 @@ function includes<T extends string>(list: readonly T[], value: string): value is
   return (list as readonly string[]).includes(value);
 }
 
-function parseBlockers(value: string): number[] {
-  if (value === "none") return [];
-  const numbers = value.split(", ").map((item) => {
-    if (!/^\d+$/.test(item)) throw new ReadError(`Blocked by: not a ticket number: ${item}`);
-    return Number(item);
+/** Spellings of "no blockers" the legacy set reads as `none`. */
+const NONE_SPELLINGS = /^(?:(?:none|None)\.?|(?:none|None) \(.*\)|—|)$/;
+/** One prose blocker item: a number, then optionally a title in brackets or after a dash. */
+const PROSE_ITEM = /^(\d+)(?:\s*\(.*\)|\s+[—–-]\s+(?!\d).*)?$/;
+
+/** Split at commas and semicolons outside brackets. */
+function proseItems(value: string): string[] {
+  const items: string[] = [];
+  let item = "";
+  let depth = 0;
+  for (const char of value) {
+    if (char === "(") depth += 1;
+    if (char === ")") depth = Math.max(0, depth - 1);
+    if (depth === 0 && (char === "," || char === ";")) {
+      items.push(item.trim());
+      item = "";
+    } else {
+      item += char;
+    }
+  }
+  return [...items, item.trim()];
+}
+
+/**
+ * A `Blocked by` value: `none` or ascending numbers, or a legacy spelling of
+ * none, an unsorted list, or a prose list (the leading number of each item).
+ * Anything else (ranges, titles alone) is unparseable.
+ */
+function readBlockers(
+  written: string | undefined,
+  line: number | null,
+  legacy: Legacy[],
+): number[] {
+  if (written === undefined) {
+    legacy.push({ code: "none-spelling", line, message: "no Blocked by line, read as none" });
+    return [];
+  }
+  if (written === "none") return [];
+  if (NONE_SPELLINGS.test(written)) {
+    legacy.push({ code: "none-spelling", line, message: `Blocked by: ${written} read as none` });
+    return [];
+  }
+  const sorted = (numbers: number[]) => [...new Set(numbers)].sort((a, b) => a - b);
+  const canonical = (numbers: number[]) =>
+    numbers.map((n) => String(n).padStart(2, "0")).join(", ");
+  if (/^\d+(?:, \d+)*$/.test(written)) {
+    const numbers = written.split(", ").map(Number);
+    const blockers = sorted(numbers);
+    if (blockers.join() !== numbers.join()) {
+      legacy.push({
+        code: "blocker-order",
+        line,
+        message: `Blocked by should read ${canonical(blockers)}`,
+      });
+    }
+    return blockers;
+  }
+  const value = written.endsWith(".") ? written.slice(0, -1) : written;
+  const numbers = proseItems(value).map((item) => {
+    const number = PROSE_ITEM.exec(item)?.[1];
+    if (number === undefined) throw new ReadError(`Blocked by: not a ticket number: ${item}`);
+    return Number(number);
   });
-  return [...new Set(numbers)].sort((a, b) => a - b);
+  const blockers = sorted(numbers);
+  legacy.push({
+    code: "prose-blockers",
+    line,
+    message: `Blocked by: ${written} read as ${canonical(blockers)}`,
+  });
+  return blockers;
 }
 
 function parseClaim(value: string): Claim {
@@ -187,7 +250,8 @@ function readHeader(lines: readonly string[], first: number, legacy: Legacy[]): 
   for (const [index, line] of lines.entries()) {
     const number = index + first;
     const at = `line ${String(number)}`;
-    const colon = line.indexOf(": ");
+    // `Key:` with nothing after it is an empty value.
+    const colon = line.endsWith(":") ? line.length - 1 : line.indexOf(": ");
     const key = colon === -1 ? line : line.slice(0, colon);
     if (colon === -1) throw new ReadError(`${at}: expected "Key: value"`);
     if (key === "Labels") {
@@ -278,8 +342,7 @@ function parse(number: number, file: string, text: string): Ticket {
   }
   if (header.get("Moved to") === "") throw new ReadError("Moved to: empty");
 
-  const blockers = header.get("Blocked by");
-  if (blockers === undefined) throw new ReadError("missing Blocked by");
+  const blockedBy = readBlockers(header.get("Blocked by"), lineOf("Blocked by"), legacy);
   const claim = header.get("Claim");
 
   for (const key of ["Created", "Closed"] as const) {
@@ -296,7 +359,7 @@ function parse(number: number, file: string, text: string): Ticket {
     type,
     role,
     status: status.status,
-    blockedBy: parseBlockers(blockers),
+    blockedBy,
     claim: status.claimed ? UNKNOWN_CLAIM : claim === undefined ? undefined : parseClaim(claim),
     supersededBy: superseded,
     movedTo: header.get("Moved to"),

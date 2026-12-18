@@ -456,7 +456,7 @@ const cases: Case[] = [
         file: "issues/04-d.md",
         line: 4,
         message: "Blocked by should read 01, 03",
-        fixable: false,
+        fixable: true,
       },
     ],
   },

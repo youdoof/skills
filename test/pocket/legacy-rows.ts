@@ -27,6 +27,38 @@ export const BLOCKERS = {
   "issues/04-frame.md": ticket({ title: "Frame" }),
 };
 
+/** `# <title>`, a blank line, the given header lines, a blank line and a body. */
+function file(title: string, ...header: string[]): string {
+  return `# ${title}\n\n${header.join("\n")}\n\nBody.\n`;
+}
+
+const CREATED = "Created: 2026-12-01";
+
+/** A row for a `Blocked by` value read as none. */
+function none(name: string, number: string, header: string[]): Row {
+  return {
+    name,
+    file: `issues/${number}-step.md`,
+    input: file("Step", ...header),
+    fields: { title: "Step", state: "frontier", kind: null, blockedBy: [] },
+    codes: ["none-spelling"],
+    fixed: file("Step", "Status: open", "Blocked by: none", CREATED),
+  };
+}
+
+/** A row for a prose `Blocked by` list read as 01 and 04. */
+function prose(name: string, number: string, value: string): Row {
+  return {
+    name,
+    file: `issues/${number}-step.md`,
+    input: file("Step", "Status: open", `Blocked by: ${value}`, CREATED),
+    fields: { title: "Step", state: "blocked", kind: null, blockedBy: [1, 4] },
+    codes: ["prose-blockers"],
+    fixed: file("Step", "Status: open", "Blocked by: 01, 04", CREATED),
+    context: BLOCKERS,
+  };
+}
+
 /** One row per legacy shape the reader accepts with a warning. */
 export const rows: Row[] = [
   {
@@ -127,4 +159,15 @@ export const rows: Row[] = [
     fixed:
       "# Wall\n\nStatus: resolved\nBlocked by: none\nCreated: 2026-12-01\nClosed: 2026-12-10\n\n## Answer\n\nDone.\n",
   },
+  none("`None` is none", "20", ["Status: open", "Blocked by: None", CREATED]),
+  none("`None.` is none", "21", ["Status: open", "Blocked by: None.", CREATED]),
+  none("`None (…)` is none", "22", ["Status: open", "Blocked by: None (can start now)", CREATED]),
+  none("`none (…)` is none", "23", ["Status: open", "Blocked by: none (nothing yet)", CREATED]),
+  none("an em dash is none", "24", ["Status: open", "Blocked by: —", CREATED]),
+  none("an empty value is none", "25", ["Status: open", "Blocked by:", CREATED]),
+  none("a missing Blocked by line is none", "26", ["Status: open", CREATED]),
+  prose("titles after each number", "30", "01 (the base), 04 (the frame, with posts)"),
+  prose("dashes and semicolons", "31", "04 — the frame; 01 - the base"),
+  prose("commas without spaces", "32", "04,01"),
+  prose("a trailing `.`", "33", "01 (the base), 04 (the frame)."),
 ];
