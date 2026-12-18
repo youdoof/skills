@@ -275,11 +275,75 @@ function readHeader(lines: readonly string[], first: number, legacy: Legacy[]): 
   return header;
 }
 
+/** Where the header came from: its values, whether a blank line sits under the title, the rest. */
+interface Block {
+  raw: Header;
+  gap: boolean;
+  /** Everything after the header, starting with the blank line that ends it. */
+  rest: string;
+}
+
+/**
+ * The canonical header block: the first block after the title, on the next
+ * line or after exactly one blank line, ending at the first blank line.
+ */
+function headerBlock(lines: readonly string[], text: string, legacy: Legacy[]): Block {
+  const gap = lines[1]?.trim() === "";
+  const headerStart = gap ? 2 : 1;
+  if (gap && lines[headerStart]?.trim() === "") {
+    throw new ReadError(`line ${String(headerStart + 1)}: expected the header after "# <title>"`);
+  }
+  const end = lines.findIndex((line, index) => index >= headerStart && line.trim() === "");
+  const headerEnd = end === -1 ? lines.length : end;
+  const raw = readHeader(lines.slice(headerStart, headerEnd), headerStart + 1, legacy);
+  const offset = lines.slice(0, headerEnd).reduce((sum, line) => sum + line.length + 1, 0);
+  return { raw, gap, rest: text.slice(Math.min(text.length, offset)) };
+}
+
+/** A line that starts a header block, canonical or legacy. */
+const HEADER_LINE = new RegExp(`^(?:Labels|${KEYS.join("|")}):(?: |$)`);
+const BOLD_FIELD = /^\*\*(Status|Blocked by):\*\*(.*)$/;
+
+/**
+ * The legacy to-tickets dialect, read only when the title has no header
+ * block under it: the first `**Status:**` and `**Blocked by:**` paragraphs,
+ * each one line. Their paragraphs leave the body; everything else stays.
+ */
+function boldBlock(lines: readonly string[], text: string, legacy: Legacy[]): Block | undefined {
+  const first = lines.findIndex((line, index) => index > 0 && line.trim() !== "");
+  if (first === -1 || HEADER_LINE.test(lines[first] ?? "")) return undefined;
+  const raw: Header = new Map();
+  const drop = new Set<number>();
+  for (const [index, line] of lines.entries()) {
+    const [, key, value] = BOLD_FIELD.exec(line) ?? [];
+    if ((key !== "Status" && key !== "Blocked by") || raw.has(key)) continue;
+    const at = index + 1;
+    if (index > 0 && lines[index - 1]?.trim() !== "") {
+      throw new ReadError(`line ${String(at)}: **${key}:** is not its own paragraph`);
+    }
+    if ((lines[index + 1] ?? "").trim() !== "") {
+      throw new ReadError(`line ${String(at)}: **${key}:** paragraph spans lines`);
+    }
+    raw.set(key, { value: (value ?? "").trim(), line: at });
+    drop.add(index);
+    // Take the paragraph's blank line with it: the one before, or after when it is first.
+    if (index - 1 > 0 && !drop.has(index - 1)) drop.add(index - 1);
+    else if (index + 1 < lines.length - 1) drop.add(index + 1);
+  }
+  if (raw.size === 0) return undefined;
+  const lineNumbers = [...raw.values()].map((v) => v.line);
+  legacy.push({
+    code: "bold-dialect",
+    line: Math.min(...lineNumbers),
+    message: "bold **Status:**/**Blocked by:** fields moved into a header block",
+  });
+  const kept = lines.filter((_, index) => index > 0 && !drop.has(index));
+  if (kept[0] !== "") kept.unshift("");
+  return { raw, gap: true, rest: kept.join("\n") };
+}
+
 function parse(number: number, file: string, text: string): Ticket {
   const lines = text.split("\n");
-  /** Offset just past line `count - 1`'s newline. */
-  const offsetOfLine = (count: number): number =>
-    lines.slice(0, count).reduce((sum, line) => sum + line.length + 1, 0);
   const legacy: Legacy[] = [];
   const h1 = lines[0] ?? "";
   if (!h1.startsWith("# ") || h1.slice(2).trim() === "") {
@@ -291,16 +355,7 @@ function parse(number: number, file: string, text: string): Ticket {
     legacy.push({ code: "numbered-title", line: 1, message: `title prefix dropped: # ${title}` });
     title = numbered;
   }
-  // The header is the first block after the title: on the next line or after
-  // exactly one blank line. It ends at the first blank line after it starts.
-  const gap = lines[1]?.trim() === "";
-  const headerStart = gap ? 2 : 1;
-  if (gap && lines[headerStart]?.trim() === "") {
-    throw new ReadError(`line ${String(headerStart + 1)}: expected the header after "# <title>"`);
-  }
-  const end = lines.findIndex((line, index) => index >= headerStart && line.trim() === "");
-  const headerEnd = end === -1 ? lines.length : end;
-  const raw = readHeader(lines.slice(headerStart, headerEnd), headerStart + 1, legacy);
+  const { raw, gap, rest } = boldBlock(lines, text, legacy) ?? headerBlock(lines, text, legacy);
   const header = new Map([...raw].map(([key, { value }]) => [key, value]));
   const lineOf = (key: Key): number | null => raw.get(key)?.line ?? null;
 
@@ -365,7 +420,7 @@ function parse(number: number, file: string, text: string): Ticket {
     movedTo: header.get("Moved to"),
     created: header.get("Created"),
     closed: header.get("Closed"),
-    rest: text.slice(Math.min(text.length, offsetOfLine(headerEnd))),
+    rest,
     legacy,
   };
 }

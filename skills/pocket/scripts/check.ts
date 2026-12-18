@@ -40,6 +40,7 @@ export const FINDINGS = {
   "legacy-status": { severity: "warning", fixable: true },
   "none-spelling": { severity: "warning", fixable: true },
   "prose-blockers": { severity: "warning", fixable: true },
+  "bold-dialect": { severity: "warning", fixable: true },
 } as const satisfies Record<string, { severity: Severity; fixable: boolean }>;
 
 export type Code = keyof typeof FINDINGS;
@@ -434,7 +435,9 @@ export function checkEffort(dir: string, name: string, now: Date): Finding[] {
   const texts = new Map(tickets.map((t) => [t.file, readFileSync(join(dir, t.file), "utf8")]));
   const raw = [...checkGraph(tickets, texts)];
   for (const t of tickets) {
-    const header = headerLines(texts.get(t.file) ?? "");
+    // A bold-dialect ticket has no header block to point into.
+    const bold = t.parsed && (t.legacy ?? []).some((l) => l.code === "bold-dialect");
+    const header = bold ? [] : headerLines(texts.get(t.file) ?? "");
     if (t.parsed) raw.push(...checkLegacy(t), ...checkFields(t, header, now));
     else raw.push(...checkUnparseable(t, header));
   }

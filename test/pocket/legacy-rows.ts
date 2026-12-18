@@ -14,7 +14,10 @@ export interface Row {
   file: string;
   input: string;
   fields: Fields;
-  /** Finding codes check reports on the legacy ticket, in order; all fixable warnings. */
+  /**
+   * Finding codes check reports on the legacy ticket, in order: warnings,
+   * the fixable ones gone after `check --fix` and the rest (missing-created) left.
+   */
   codes: string[];
   /** The ticket's text after `check --fix`. */
   fixed: string;
@@ -170,4 +173,66 @@ export const rows: Row[] = [
   prose("dashes and semicolons", "31", "04 — the frame; 01 - the base"),
   prose("commas without spaces", "32", "04,01"),
   prose("a trailing `.`", "33", "01 (the base), 04 (the frame)."),
+  {
+    name: "the to-tickets bold dialect, read when there is no header block",
+    file: "issues/40-roof.md",
+    input: [
+      "# 40: Roof",
+      "",
+      "**What to build:** A roof.",
+      "",
+      "**Blocked by:** 01 (the base), 04 (the frame)",
+      "",
+      "**Status:** open",
+      "",
+    ].join("\n"),
+    fields: { title: "Roof", state: "blocked", kind: null, blockedBy: [1, 4] },
+    codes: ["missing-created", "numbered-title", "bold-dialect", "prose-blockers"],
+    fixed: "# Roof\n\nStatus: open\nBlocked by: 01, 04\n\n**What to build:** A roof.\n",
+    context: BLOCKERS,
+  },
+  {
+    name: "bold fields first, a trailing `.`, None and later sections kept",
+    file: "issues/41-gate.md",
+    input: [
+      "# 41 — Gate",
+      "",
+      "**Status:** resolved.",
+      "",
+      "**Blocked by:** None (can start now)",
+      "",
+      "**What to build:** A gate.",
+      "",
+      "**Status:** a later bold Status is body text",
+      "",
+      "## Answer",
+      "",
+      "Built.",
+      "",
+    ].join("\n"),
+    fields: { title: "Gate", state: "resolved", kind: null, blockedBy: [] },
+    codes: [
+      "closed-date",
+      "missing-created",
+      "numbered-title",
+      "bold-dialect",
+      "legacy-status",
+      "none-spelling",
+    ],
+    fixed: [
+      "# Gate",
+      "",
+      "Status: resolved",
+      "Blocked by: none",
+      "",
+      "**What to build:** A gate.",
+      "",
+      "**Status:** a later bold Status is body text",
+      "",
+      "## Answer",
+      "",
+      "Built.",
+      "",
+    ].join("\n"),
+  },
 ];

@@ -158,9 +158,9 @@ void test("the strict reader leaves anything outside the canonical grammar unpar
       "Created: bad date 18/12/2026",
     ],
     [
-      "bold dialect",
+      "bold fields sharing a paragraph",
       "# T\n\n**Status:** open\n**Blocked by:** none\n",
-      'line 3: expected "Key: value"',
+      "line 3: **Status:** paragraph spans lines",
     ],
   ];
   for (const [name, text, reason] of cases) {
