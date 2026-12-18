@@ -1,5 +1,6 @@
 import { parseArgs, type FlagSpec } from "./args.ts";
 import type { Command, GlobalFlags } from "./command.ts";
+import { claimCommand } from "./claim.ts";
 import { PocketError, usageError } from "./errors.ts";
 import { frontierCommand } from "./frontier.ts";
 import { helpCommand } from "./help.ts";
@@ -15,6 +16,8 @@ export interface RunOptions {
   now: Date;
   /** Terminal width when stdout is a tty; undefined when piped. */
   width: number | undefined;
+  /** git `user.name`, looked up only by commands that write a Holder. */
+  gitName?: () => string | undefined;
 }
 
 export interface RunResult {
@@ -32,7 +35,13 @@ const GLOBAL_FLAGS: readonly FlagSpec[] = [
 
 const commands = new Map<string, Command>();
 const lookup = (name: string): Command | undefined => commands.get(name);
-for (const command of [helpCommand(lookup), frontierCommand, showCommand, listCommand]) {
+for (const command of [
+  helpCommand(lookup),
+  frontierCommand,
+  showCommand,
+  listCommand,
+  claimCommand,
+]) {
   commands.set(command.name, command);
 }
 
