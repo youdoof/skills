@@ -133,6 +133,8 @@ void test("POCKET_ROOT overrides the root; a relative value resolves against the
     "01  task  Chosen one\n",
   );
   assert.equal((await pocket(["show", "1", "-e", "chosen"], { cwd, env: relative })).code, 0);
+  assert.equal((await pocket(["check", "-e", "chosen"], { cwd, env: relative })).code, 0);
+  assert.equal((await pocket(["check", "chosen"], { cwd, env: relative })).code, 0);
   const claimed = await pocket(["claim", "1", "-e", "chosen", "--as", "bot-7"], {
     cwd,
     env: relative,

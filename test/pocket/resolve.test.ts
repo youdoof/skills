@@ -324,3 +324,24 @@ void test("a map write is validated: a map with a structured heading twice is re
   });
   assert.equal(treeDigest(root), before);
 });
+
+void test("after resolve, check finds the ticket and the map clean", async (t) => {
+  const root = tree(t, {
+    "map.md": MAP,
+    "issues/01-bed-site.md": ticket({
+      title: "Where the beds go",
+      type: "research",
+      status: "resolved",
+      body: "## Answer\n\nSouth fence.\n",
+    }),
+    "issues/02-soil.md": ticket({ title: "Which soil mix?", type: "grilling", claim: MINE }),
+  });
+  await pocket(["resolve", "2", "--gist", "loam"], {
+    cwd: root,
+    env: SESSION_ENV,
+    stdin: "Loam.\n",
+  });
+  const check = await pocket(["check"], { cwd: root });
+  assert.equal(check.code, 0, check.stdout + check.stderr);
+  assert.equal(check.stderr, "");
+});

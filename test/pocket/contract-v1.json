@@ -71,6 +71,10 @@
       "holder": "object",
       "decision": "string",
       "changed": "array"
+    },
+    "check": {
+      "findings": "array",
+      "counts": "object"
     }
   },
   "listTicket": {
@@ -98,5 +102,15 @@
   "errorEfforts": {
     "root": "string",
     "efforts": "array"
+  },
+  "checkFinding": {
+    "severity": "string",
+    "code": "string",
+    "effort": "string",
+    "ticket": "number",
+    "file": "string",
+    "line": "number",
+    "message": "string",
+    "fixable": "boolean"
   }
 }
