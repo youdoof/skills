@@ -45,7 +45,7 @@ export function currentEffort(
   cwd: string,
   effortFlag: string | undefined,
   what: string,
-  env: Env = {},
+  env: Env,
 ): string {
   if (effortFlag !== undefined) {
     const dir = resolve(cwd, effortFlag);
@@ -65,7 +65,7 @@ export function currentEffort(
  * An effort's name: its path relative to the tracker root, or its full path
  * when it lies outside the root (found by walking up from the cwd).
  */
-export function effortName(dir: string, cwd: string, env: Env = {}): string {
+export function effortName(dir: string, cwd: string, env: Env): string {
   const root = trackerRoot(cwd, env);
   if (root === undefined) return dir;
   const path = relative(root, dir);

@@ -63,7 +63,7 @@ function mainWorktree(top: string, dotGit: string): string | undefined {
  */
 export function trackerRoot(
   cwd: string,
-  env: Readonly<Record<string, string | undefined>> = {},
+  env: Readonly<Record<string, string | undefined>>,
 ): string | undefined {
   const git = gitTop(cwd);
   const override = env["POCKET_ROOT"];

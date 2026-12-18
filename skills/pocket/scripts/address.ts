@@ -18,7 +18,7 @@ export function findTicket(
   cwd: string,
   effortFlag: string | undefined,
   verb: string,
-  env: Env = {},
+  env: Env,
 ): Found {
   const what = `${verb} ${ref}`;
   const refuse = (why: string, tryCommand = "pocket list"): PocketError =>

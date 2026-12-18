@@ -19,10 +19,13 @@ fi
 
 GUARD="$HOME/Documents/pcm-lang-guard/check-public.sh"
 if [ -x "$GUARD" ]; then
-    staged=$(git -C "$HOOK_DIR" diff --cached --name-only --diff-filter=ACM)
+    # The index of the worktree being committed (git runs hooks at its top),
+    # not HOOK_DIR's: core.hooksPath is absolute, so in a linked worktree
+    # HOOK_DIR is the main checkout.
+    staged=$(git diff --cached --name-only --diff-filter=ACM)
     if [ -n "$staged" ]; then
         # shellcheck disable=SC2086
-        "$GUARD" $staged || status=1
+        (cd "$ROOT" && "$GUARD" $staged) || status=1
     fi
 fi
 
