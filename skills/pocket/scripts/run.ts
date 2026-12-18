@@ -1,6 +1,7 @@
 import { parseArgs, type FlagSpec } from "./args.ts";
 import type { Command, GlobalFlags } from "./command.ts";
 import { claimCommand } from "./claim.ts";
+import { commentCommand } from "./comment.ts";
 import { PocketError, usageError } from "./errors.ts";
 import { frontierCommand } from "./frontier.ts";
 import { helpCommand } from "./help.ts";
@@ -41,6 +42,7 @@ for (const command of [
   showCommand,
   listCommand,
   claimCommand,
+  commentCommand,
 ]) {
   commands.set(command.name, command);
 }
