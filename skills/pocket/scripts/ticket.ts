@@ -14,12 +14,31 @@ export const CLOSING_REASONS = [
 export type Role = (typeof ROLES)[number];
 export type Status = "open" | (typeof CLOSING_REASONS)[number];
 
-export interface Claim {
+/** A claim written by pocket: who holds the ticket and since when. */
+export interface KnownClaim {
   human: string;
   session: string;
   /** Claim time, minute precision, UTC. */
   time: Date;
 }
+
+/**
+ * `Claim: unknown`, from the legacy `Status: claimed`: claimed, by nobody
+ * pocket can name, so taking it needs `--take-over`.
+ */
+export interface UnknownClaim {
+  human: "unknown";
+  session: undefined;
+  time: undefined;
+}
+
+export type Claim = KnownClaim | UnknownClaim;
+
+export const UNKNOWN_CLAIM: UnknownClaim = {
+  human: "unknown",
+  session: undefined,
+  time: undefined,
+};
 
 /**
  * A legacy shape the reader accepted: a warning for check, rewritten
@@ -92,6 +111,8 @@ export const KEYS = [
   "Closed",
 ] as const;
 type Key = (typeof KEYS)[number];
+/** Header values by key, with each one's 1-based line. */
+type Header = Map<Key, { value: string; line: number }>;
 
 /** A ticket file name: `<N>-<slug>.md`. */
 export const FILENAME = /^(\d+)-(.+)\.md$/;
@@ -114,6 +135,7 @@ function parseBlockers(value: string): number[] {
 }
 
 function parseClaim(value: string): Claim {
+  if (value === "unknown") return UNKNOWN_CLAIM;
   const match = CLAIM.exec(value);
   const [, human, session, stamp] = match ?? [];
   if (human === undefined || session === undefined || stamp === undefined) {
@@ -124,21 +146,67 @@ function parseClaim(value: string): Claim {
   return { human, session, time };
 }
 
-/** Read header lines; `first` is the 1-based line number of `lines[0]`. */
-function readHeader(lines: readonly string[], first: number): Map<Key, string> {
-  const header = new Map<Key, string>();
-  let last = -1;
+/**
+ * A Status value: canonical, or an upstream value (claimed, a triage Role)
+ * or a trailing `.`, both legacy. Anything else is unparseable.
+ */
+function readStatus(
+  written: string,
+  line: number | null,
+  legacy: Legacy[],
+): { status: Status; role: Role | undefined; claimed: boolean } {
+  const value = written.endsWith(".") ? written.slice(0, -1) : written;
+  const found = (status: Status, role: Role | undefined, claimed: boolean) => {
+    if (value !== written || role !== undefined || claimed) {
+      const becomes = claimed
+        ? "open, Claim: unknown"
+        : role === undefined
+          ? status
+          : `open, Role: ${role}`;
+      legacy.push({
+        code: "legacy-status",
+        line,
+        message: `Status: ${written} read as ${becomes}`,
+      });
+    }
+    return { status, role, claimed };
+  };
+  if (value === "open" || includes(CLOSING_REASONS, value)) return found(value, undefined, false);
+  if (includes(ROLES, value)) return found("open", value, false);
+  if (value === "claimed") return found("open", undefined, true);
+  throw new ReadError(`Status: unknown ${written}`);
+}
+
+/**
+ * Read header lines; `first` is the 1-based line number of `lines[0]`.
+ * `Labels:` lines and keys out of the fixed order are legacy shapes.
+ */
+function readHeader(lines: readonly string[], first: number, legacy: Legacy[]): Header {
+  const header: Header = new Map();
+  let latest: { key: Key; position: number } | undefined;
   for (const [index, line] of lines.entries()) {
-    const at = `line ${String(index + first)}`;
+    const number = index + first;
+    const at = `line ${String(number)}`;
     const colon = line.indexOf(": ");
     const key = colon === -1 ? line : line.slice(0, colon);
     if (colon === -1) throw new ReadError(`${at}: expected "Key: value"`);
+    if (key === "Labels") {
+      legacy.push({ code: "labels-line", line: number, message: "Labels line dropped" });
+      continue;
+    }
     if (!includes(KEYS, key)) throw new ReadError(`${at}: unknown key ${key}`);
     if (header.has(key)) throw new ReadError(`${at}: duplicate key ${key}`);
     const position = KEYS.indexOf(key);
-    if (position < last) throw new ReadError(`${at}: ${key} out of order`);
-    last = position;
-    header.set(key, line.slice(colon + 2));
+    if (latest !== undefined && position < latest.position) {
+      legacy.push({
+        code: "bad-key-order",
+        line: number,
+        message: `${key} comes after ${latest.key} (order: ${KEYS.join(", ")})`,
+      });
+    } else {
+      latest = { key, position };
+    }
+    header.set(key, { value: line.slice(colon + 2), line: number });
   }
   return header;
 }
@@ -168,18 +236,41 @@ function parse(number: number, file: string, text: string): Ticket {
   }
   const end = lines.findIndex((line, index) => index >= headerStart && line.trim() === "");
   const headerEnd = end === -1 ? lines.length : end;
-  const header = readHeader(lines.slice(headerStart, headerEnd), headerStart + 1);
+  const raw = readHeader(lines.slice(headerStart, headerEnd), headerStart + 1, legacy);
+  const header = new Map([...raw].map(([key, { value }]) => [key, value]));
+  const lineOf = (key: Key): number | null => raw.get(key)?.line ?? null;
 
-  const type = header.get("Type");
+  let type = header.get("Type");
+  const suffixed = type === undefined ? undefined : /^(\S+) \((?:AFK|HITL)\)$/.exec(type)?.[1];
+  if (suffixed !== undefined) {
+    legacy.push({
+      code: "type-suffix",
+      line: lineOf("Type"),
+      message: `Type suffix dropped: ${type ?? ""}`,
+    });
+    type = suffixed;
+  }
   if (type !== undefined && !includes(TYPES, type)) throw new ReadError(`Type: unknown ${type}`);
-  const role = header.get("Role");
-  if (role !== undefined && !includes(ROLES, role)) throw new ReadError(`Role: unknown ${role}`);
+  let role: Role | undefined;
+  const writtenRole = header.get("Role");
+  if (writtenRole !== undefined) {
+    if (!includes(ROLES, writtenRole)) throw new ReadError(`Role: unknown ${writtenRole}`);
+    role = writtenRole;
+  }
   if (type !== undefined && role !== undefined) throw new ReadError("Type and Role together");
 
-  const status = header.get("Status");
-  if (status === undefined) throw new ReadError("missing Status");
-  if (status !== "open" && !includes(CLOSING_REASONS, status)) {
-    throw new ReadError(`Status: unknown ${status}`);
+  const written = header.get("Status");
+  if (written === undefined) throw new ReadError("missing Status");
+  const status = readStatus(written, lineOf("Status"), legacy);
+  if (status.role !== undefined) {
+    if (type !== undefined) throw new ReadError(`Type and Status: ${written} together`);
+    if (role !== undefined && role !== status.role) {
+      throw new ReadError(`Role: ${role} and Status: ${written} together`);
+    }
+    role = status.role;
+  }
+  if (status.claimed && header.has("Claim")) {
+    throw new ReadError(`Claim and Status: ${written} together`);
   }
   const superseded = header.get("Superseded by");
   if (superseded !== undefined && !/^\d+$/.test(superseded)) {
@@ -204,9 +295,9 @@ function parse(number: number, file: string, text: string): Ticket {
     headerGap: gap,
     type,
     role,
-    status,
+    status: status.status,
     blockedBy: parseBlockers(blockers),
-    claim: claim === undefined ? undefined : parseClaim(claim),
+    claim: status.claimed ? UNKNOWN_CLAIM : claim === undefined ? undefined : parseClaim(claim),
     supersededBy: superseded,
     movedTo: header.get("Moved to"),
     created: header.get("Created"),

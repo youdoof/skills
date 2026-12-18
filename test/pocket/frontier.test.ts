@@ -117,7 +117,6 @@ void test("unknown blockers and unparseable tickets count as blocking and unpars
 void test("the strict reader leaves anything outside the canonical grammar unparseable", async (t) => {
   const cases: [string, string, string][] = [
     ["lowercase key", "# T\nstatus: open\nBlocked by: none\n", "line 2: unknown key status"],
-    ["key order", "# T\nBlocked by: none\nStatus: open\n", "line 3: Status out of order"],
     [
       "duplicate key",
       "# T\nStatus: open\nStatus: open\nBlocked by: none\n",
@@ -127,7 +126,11 @@ void test("the strict reader leaves anything outside the canonical grammar unpar
     ["missing title", "Status: open\nBlocked by: none\n", 'line 1: expected "# <title>"'],
     ["missing Status", "# T\nBlocked by: none\n", "missing Status"],
     ["missing Blocked by", "# T\nStatus: open\n", "missing Blocked by"],
-    ["legacy status", "# T\nStatus: claimed\nBlocked by: none\n", "Status: unknown claimed"],
+    [
+      "dated status",
+      "# T\nStatus: resolved 2026-12-01\nBlocked by: none\n",
+      "Status: unknown resolved 2026-12-01",
+    ],
     [
       "legacy none",
       "# T\nStatus: open\nBlocked by: None\n",

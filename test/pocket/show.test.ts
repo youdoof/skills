@@ -20,7 +20,7 @@ void test("the status line derives state, claim holder and age, and open blocker
     "issues/01-done.md": ticket({ title: "Done", status: "resolved" }),
     "issues/02-held.md": ticket({ title: "Held", claim: "Pat Doe [a1b2c3d4] 2026-12-16T09:00Z" }),
     "issues/03-waits.md": ticket({ title: "Waits", blockedBy: "01, 02, 04, 99" }),
-    "issues/04-broken.md": "# Broken\nLabels: x\n",
+    "issues/04-broken.md": "# Broken\nOwner: x\n",
     "issues/05-raw.md": ticket({ title: "Raw", role: "needs-triage" }),
     "issues/06-replaced.md": ticket({ title: "Old", status: "superseded", supersededBy: "07" }),
     "issues/07-held-and-waiting.md": ticket({
@@ -42,11 +42,11 @@ void test("the status line derives state, claim holder and age, and open blocker
 });
 
 void test("an unparseable ticket shows as unparseable and still prints its file", async (t) => {
-  const file = "# Broken\nLabels: x\n\nBody kept.\n";
+  const file = "# Broken\nOwner: x\n\nBody kept.\n";
   const root = tree(t, { "issues/04-broken.md": file });
   const result = await pocket(["show", "4"], { cwd: root });
   assert.deepEqual(result, {
-    stdout: `04  unparseable: line 2: unknown key Labels\n${file}`,
+    stdout: `04  unparseable: line 2: unknown key Owner\n${file}`,
     stderr: "",
     code: 0,
   });
@@ -113,7 +113,7 @@ void test("show --json carries the derived fields and the raw text", async (t) =
     blockedBy: "01",
     claim: "Pat Doe [a1b2c3d4] 2026-12-16T09:00Z",
   });
-  const broken = "# Broken\nLabels: x\n";
+  const broken = "# Broken\nOwner: x\n";
   const root = tree(t, {
     "issues/01-base.md": ticket({ title: "Base" }),
     "issues/02-held.md": held,
@@ -147,8 +147,8 @@ void test("show --json carries the derived fields and the raw text", async (t) =
     state: "unparseable",
     claim: null,
     openBlockers: [],
-    reason: "line 2: unknown key Labels",
-    status: "03  unparseable: line 2: unknown key Labels",
+    reason: "line 2: unknown key Owner",
+    status: "03  unparseable: line 2: unknown key Owner",
     text: broken,
   });
 });

@@ -3,7 +3,7 @@ import { isAbsolute, join, normalize, relative, sep } from "node:path";
 import type { Command } from "./command.ts";
 import { currentEffort, effortName } from "./effort.ts";
 import { EXIT } from "./errors.ts";
-import { claimedBy, ticketNumber } from "./graph.ts";
+import { claimedBy, holderOf, ticketNumber } from "./graph.ts";
 import { writeEffort, type Changed } from "./store.ts";
 import { FILENAME, KEYS, readEffort, readTicket, type Ticket, type TicketFile } from "./ticket.ts";
 import { writeTicket } from "./writer.ts";
@@ -21,7 +21,7 @@ export const FINDINGS = {
   "duplicate-number": { severity: "error", fixable: false },
   unparseable: { severity: "error", fixable: false },
   "unknown-key": { severity: "error", fixable: false },
-  "bad-key-order": { severity: "error", fixable: false },
+  "bad-key-order": { severity: "warning", fixable: true },
   "closed-with-role": { severity: "error", fixable: false },
   "closed-with-claim": { severity: "error", fixable: false },
   "missing-answer": { severity: "error", fixable: false },
@@ -35,6 +35,9 @@ export const FINDINGS = {
   "misspelled-map-heading": { severity: "warning", fixable: false },
   "missing-decision-pointer": { severity: "warning", fixable: false },
   "numbered-title": { severity: "warning", fixable: true },
+  "labels-line": { severity: "warning", fixable: true },
+  "type-suffix": { severity: "warning", fixable: true },
+  "legacy-status": { severity: "warning", fixable: true },
 } as const satisfies Record<string, { severity: Severity; fixable: boolean }>;
 
 export type Code = keyof typeof FINDINGS;
@@ -238,15 +241,23 @@ function checkGraph(tickets: readonly TicketFile[], texts: ReadonlyMap<string, s
 const STALE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Reader failures that the header findings already report. */
-const COVERED_REASONS = /unknown key|out of order|^duplicate ticket number$/;
+const COVERED_REASONS = /unknown key|^duplicate ticket number$/;
 
-/** Unknown keys and keys out of the fixed order, from the raw header. */
-function checkHeader(t: TicketFile, header: readonly HeaderLine[]): Raw[] {
+/**
+ * Why an unparseable ticket failed, from its raw header: unknown keys,
+ * `Labels:` lines and keys out of order are named; any other failure is
+ * reported as unparseable. None of it is fixable while the ticket fails to read.
+ */
+function checkUnparseable(t: TicketFile & { parsed: false }, header: readonly HeaderLine[]): Raw[] {
   const findings: Raw[] = [];
-  const at = (line: number) => ({ ticket: t.number, file: t.file, line });
+  const at = (line: number) => ({ ticket: t.number, file: t.file, line, fixable: false as const });
   let latest: { key: string; position: number } | undefined;
   for (const { key, line } of header) {
     if (key === undefined) continue;
+    if (key === "Labels") {
+      findings.push({ code: "labels-line", ...at(line), message: "Labels line dropped" });
+      continue;
+    }
     const position = (KEYS as readonly string[]).indexOf(key);
     if (position === -1) {
       findings.push({ code: "unknown-key", ...at(line), message: `unknown key ${key}` });
@@ -262,7 +273,7 @@ function checkHeader(t: TicketFile, header: readonly HeaderLine[]): Raw[] {
     }
     latest = { key, position };
   }
-  if (!t.parsed && !COVERED_REASONS.test(t.reason)) {
+  if (!COVERED_REASONS.test(t.reason)) {
     const match = /^line (\d+): (.*)$/.exec(t.reason);
     findings.push({
       code: "unparseable",
@@ -291,11 +302,7 @@ function checkFields(t: Ticket, header: readonly HeaderLine[], now: Date): Raw[]
   if (!open && t.role !== undefined)
     add("closed-with-role", "Role", `Role ${t.role} on a closed ticket`);
   if (!open && t.claim !== undefined) {
-    add(
-      "closed-with-claim",
-      "Claim",
-      `Claim on a closed ticket (${t.claim.human} [${t.claim.session}])`,
-    );
+    add("closed-with-claim", "Claim", `Claim on a closed ticket (${holderOf(t.claim)})`);
   }
   if (!open && !/^## Answer[ \t]*$/m.test(t.rest)) {
     add("missing-answer", null, `closed (${t.status}) with no ## Answer section`);
@@ -323,7 +330,7 @@ function checkFields(t: Ticket, header: readonly HeaderLine[], now: Date): Raw[]
       `Blocked by should read ${t.blockedBy.map(ticketNumber).join(", ")}`,
     );
   }
-  if (t.claim !== undefined && now.getTime() - t.claim.time.getTime() > STALE_MS) {
+  if (t.claim?.time !== undefined && now.getTime() - t.claim.time.getTime() > STALE_MS) {
     add("stale-claim", "Claim", claimedBy(t.claim, now));
   }
   if (t.created === undefined) add("missing-created", null, "no Created date");
@@ -435,8 +442,8 @@ export function checkEffort(dir: string, name: string, now: Date): Finding[] {
   const raw = [...checkGraph(tickets, texts)];
   for (const t of tickets) {
     const header = headerLines(texts.get(t.file) ?? "");
-    raw.push(...checkHeader(t, header));
     if (t.parsed) raw.push(...checkLegacy(t), ...checkFields(t, header, now));
+    else raw.push(...checkUnparseable(t, header));
   }
   raw.push(...checkMap(dir, tickets));
   return raw

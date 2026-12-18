@@ -316,13 +316,13 @@ const cases: Case[] = [
     },
     expect: [
       {
-        severity: "error",
+        severity: "warning",
         ticket: 12,
         file: "issues/12-shed.md",
         line: 3,
         message:
           "Status comes after Blocked by (order: Type, Role, Status, Superseded by, Moved to, Blocked by, Claim, Created, Closed)",
-        fixable: false,
+        fixable: true,
       },
     ],
   },

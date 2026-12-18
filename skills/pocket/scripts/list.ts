@@ -4,7 +4,14 @@ import { currentEffort, effortName, enclosingEffort, type Env } from "./effort.t
 import { trackerRoot } from "./root.ts";
 import { summarize, summaryLines } from "./summary.ts";
 import { usageError } from "./errors.ts";
-import { STATES, age, ticketNumber, ticketStates, type State, type TicketState } from "./graph.ts";
+import {
+  STATES,
+  claimAge,
+  ticketNumber,
+  ticketStates,
+  type State,
+  type TicketState,
+} from "./graph.ts";
 import { claimJson } from "./holder.ts";
 import { CLOSING_REASONS, readEffort } from "./ticket.ts";
 
@@ -36,7 +43,7 @@ const HEADINGS = ["#", "STATE", "KIND", "BLOCKED BY", "TITLE"] as const;
 function row({ ticket, state, openBlockers }: TicketState, now: Date): string[] {
   const number = ticketNumber(ticket.number);
   if (!ticket.parsed) return [number, state, "-", "-", ticket.file];
-  const shown = ticket.claim === undefined ? state : `${state} ${age(ticket.claim.time, now)}`;
+  const shown = ticket.claim === undefined ? state : `${state} ${claimAge(ticket.claim, now)}`;
   const open = new Set(openBlockers);
   const blockers = ticket.blockedBy
     .map((n) => (open.has(n) ? `*${ticketNumber(n)}*` : ticketNumber(n)))

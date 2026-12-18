@@ -1,7 +1,7 @@
 import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
 import { EXIT, PocketError } from "./errors.ts";
-import { age, derive, ticketNumber } from "./graph.ts";
+import { claimedSince, derive, holderOf, ticketNumber } from "./graph.ts";
 import { claimJson, claimedByOther, holds, resolveHolder } from "./holder.ts";
 import { writeEffort } from "./store.ts";
 import type { Ticket, TicketFile } from "./ticket.ts";
@@ -91,7 +91,7 @@ export const claimCommand: Command = {
     let receipt = `${holder.human} [${holder.session}]`;
     if (refreshed) receipt += ", refreshed";
     if (displaced !== undefined) {
-      receipt += `; displaced ${displaced.human} [${displaced.session}], claimed ${age(displaced.time, options.now)} ago`;
+      receipt += `; displaced ${holderOf(displaced)}, ${claimedSince(displaced, options.now)}`;
     }
     return {
       text: `claimed ${label} (${receipt})\n`,

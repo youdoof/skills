@@ -43,8 +43,26 @@ export function age(since: Date, now: Date): string {
   return `${String(Math.floor(hours / 24))}d`;
 }
 
+/** Who holds a claim: `Pat Doe [a1b2c3d4]`, or `an unknown holder` for `Claim: unknown`. */
+export function holderOf(claim: Claim): string {
+  return claim.session === undefined ? "an unknown holder" : `${claim.human} [${claim.session}]`;
+}
+
+/** A claim's age as `2d`, or `?` for `Claim: unknown`. */
+export function claimAge(claim: Claim, now: Date): string {
+  return claim.time === undefined ? "?" : age(claim.time, now);
+}
+
+/** `claimed 2d ago`, or `claimed at an unknown time` for `Claim: unknown`. */
+export function claimedSince(claim: Claim, now: Date): string {
+  return claim.time === undefined
+    ? "claimed at an unknown time"
+    : `claimed ${age(claim.time, now)} ago`;
+}
+
 export function claimedBy(claim: Claim, now: Date): string {
-  return `claimed by ${claim.human} [${claim.session}] ${age(claim.time, now)} ago`;
+  if (claim.time === undefined) return `claimed by ${holderOf(claim)}`;
+  return `claimed by ${holderOf(claim)} ${age(claim.time, now)} ago`;
 }
 
 /** The frontier: open ∧ unblocked ∧ unclaimed ∧ takeable Role, in number order. */
