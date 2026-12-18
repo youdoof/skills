@@ -44,6 +44,16 @@
       "refreshed": "boolean",
       "changed": "array"
     },
+    "new": {
+      "ticket": "number",
+      "file": "string",
+      "changed": "array"
+    },
+    "set": {
+      "ticket": "number",
+      "updated": "array",
+      "changed": "array"
+    },
     "comment": {
       "ticket": "number",
       "holder": "object",

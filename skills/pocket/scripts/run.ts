@@ -6,7 +6,9 @@ import { PocketError, usageError } from "./errors.ts";
 import { frontierCommand } from "./frontier.ts";
 import { helpCommand } from "./help.ts";
 import { listCommand } from "./list.ts";
+import { newCommand } from "./new.ts";
 import { renderError, renderSuccess } from "./output.ts";
+import { setCommand } from "./set.ts";
 import { showCommand } from "./show.ts";
 
 export interface RunOptions {
@@ -43,6 +45,8 @@ for (const command of [
   listCommand,
   claimCommand,
   commentCommand,
+  newCommand,
+  setCommand,
 ]) {
   commands.set(command.name, command);
 }

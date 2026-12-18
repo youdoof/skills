@@ -1,4 +1,4 @@
-import { renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { EXIT, PocketError } from "./errors.ts";
 import { acquireLock, realLockDeps, type LockDeps } from "./lock.ts";
@@ -97,6 +97,7 @@ function commit(effort: string, files: readonly { file: string; text: string }[]
     for (const { file, text } of files) {
       const target = join(effort, file);
       const temp = join(dirname(target), `.${basename(target)}.${String(pid)}.tmp`);
+      mkdirSync(dirname(target), { recursive: true });
       writeFileSync(temp, text);
       staged.push({ temp, target });
     }
