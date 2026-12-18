@@ -26,7 +26,8 @@ or needs-info), unparseable, or the closing reason. KIND is the Type or Role
 Open blockers are marked, as in *11*. The effort is the one holding the cwd,
 or the given effort (the same as -e: a path from the cwd, then a name under
 the tracker root). On a tty, titles are cut to the terminal width; piped
-output is never cut.
+output is never cut. Unparseable files and legacy shapes give one warning
+each on stderr; pocket check --fix rewrites the legacy ones.
 
 Outside every effort, a bare list prints one line per effort under the
 tracker root instead: open, frontier and claimed counts and whether it has a

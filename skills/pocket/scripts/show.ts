@@ -4,7 +4,7 @@ import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
 import { claimedBy, derive, ticketNumber } from "./graph.ts";
 import { claimJson } from "./holder.ts";
-import { reasonText, type TicketFile } from "./ticket.ts";
+import { legacyWarnings, reasonText, type TicketFile } from "./ticket.ts";
 
 const USAGE = `usage: pocket show <N> [-e <effort>] [--json]
 
@@ -13,7 +13,10 @@ open blockers), then the ticket file exactly as it is on disk.
 
 <N> is a ticket number (10 or 010) in the effort holding the cwd, or a path
 to a ticket file (issues/10-slug.md), which finds the effort holding it.
-An unparseable ticket says so in the status line and still prints its file.
+An unparseable ticket says so in the status line and still prints its file;
+with --json, reason says why it is unparseable (null for a ticket that reads).
+Each legacy shape the ticket was read through gives one warning on stderr;
+pocket check --fix rewrites them.
 `;
 
 /** `07  claimed by Pat Doe [a1b2c3d4] 2d ago  waits on 05` and the like. */
@@ -49,7 +52,7 @@ export const showCommand: Command = {
     const claim = found.parsed ? found.claim : undefined;
     return Promise.resolve({
       text: `${status}\n${text}`,
-      warnings: [],
+      warnings: found.parsed ? legacyWarnings(found) : [],
       data: {
         ticket: found.number,
         file: found.file,

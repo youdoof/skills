@@ -11,6 +11,8 @@ open, every blocker closed, unclaimed, and Role unset, ready-for-agent or
 ready-for-human. Each line is the number, the Type or Role (- for neither),
 any blocker closed for a reason other than resolved (!07 wontfix), and the
 title. Unknown blockers and unparseable tickets count as blocking.
+Unparseable files and legacy shapes give one warning each on stderr; pocket
+check --fix rewrites the legacy ones.
 
 An empty frontier exits 0 and says why: which ticket waits on which, who
 holds a claim and for how long, and which tickets need triage.

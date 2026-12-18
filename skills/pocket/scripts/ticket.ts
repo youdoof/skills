@@ -113,10 +113,20 @@ function fileWarning(file: string, kind: string, line: number | null, text: stri
   return `${file}: ${kind}: ${reasonText({ code: "unparseable", line, text })}`;
 }
 
-/** The warnings a read of an effort gives: one per unparseable file. */
+/** One warning per legacy shape the reader accepted in `t`. */
+export function legacyWarnings(t: Ticket): string[] {
+  return (t.legacy ?? []).map((l) => fileWarning(t.file, "legacy", l.line, l.message));
+}
+
+/**
+ * The warnings a read of an effort gives: one per unparseable file and one
+ * per legacy shape, in ticket order.
+ */
 export function readWarnings(tickets: readonly TicketFile[]): string[] {
   return tickets.flatMap((t) =>
-    t.parsed ? [] : [fileWarning(t.file, "unparseable", t.reason.line, t.reason.text)],
+    t.parsed
+      ? legacyWarnings(t)
+      : [fileWarning(t.file, "unparseable", t.reason.line, t.reason.text)],
   );
 }
 

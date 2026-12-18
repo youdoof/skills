@@ -21,6 +21,15 @@ for (const row of rows) {
     const { title, state, kind, blockedBy } = listed;
     assert.deepEqual({ title, state, kind, blockedBy }, row.fields);
 
+    const legacyShapes = row.codes.filter((code) => FINDINGS[code as Code].fixable).length;
+    const number = String(Number(/(\d+)-/.exec(row.file)?.[1]));
+    for (const argv of [["list"], ["show", number], ["frontier"]]) {
+      const warned = (await pocket(argv, { cwd: root })).stderr
+        .split("\n")
+        .filter((line) => line.startsWith(`warning: ${row.file}: legacy: `));
+      assert.equal(warned.length, legacyShapes, `${argv.join(" ")}: one warning per legacy shape`);
+    }
+
     const checked = await pocket(["check", "--json"], { cwd: root });
     const { findings } = JSON.parse(checked.stdout) as { findings: Finding[] };
     const left = row.codes.filter((code) => !FINDINGS[code as Code].fixable);
@@ -188,4 +197,23 @@ void test("check --fix prints one line per fixed file, then what is left", async
   });
   const json = await pocket(["check", "--fix", "--json"], { cwd: root });
   assert.deepEqual((JSON.parse(json.stdout) as { changed: unknown }).changed, []);
+});
+
+void test("list, show and frontier warn once per legacy shape, naming file, line and what was read", async (t) => {
+  const root = tree(t, {
+    "issues/01-old.md":
+      "# Old\n\nStatus: needs-triage\nBlocked by: None\nCreated: 2026-12-01\n\nBody.\n",
+  });
+  const warnings =
+    "warning: issues/01-old.md: legacy: line 3: Status: needs-triage read as open, Role: needs-triage\n" +
+    "warning: issues/01-old.md: legacy: line 4: Blocked by: None read as none\n";
+  for (const argv of [["list"], ["show", "1"], ["frontier"]]) {
+    const result = await pocket(argv, { cwd: root });
+    assert.equal(result.stderr, warnings, argv.join(" "));
+    assert.equal(result.code, 0);
+  }
+  const shown = JSON.parse((await pocket(["show", "1", "--json"], { cwd: root })).stdout) as {
+    warnings: string[];
+  };
+  assert.equal(shown.warnings.length, 2);
 });
