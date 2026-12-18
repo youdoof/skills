@@ -1,4 +1,4 @@
-import type { Claim, Ticket, TicketFile } from "./ticket.ts";
+import { CLOSING_REASONS, type Claim, type Ticket, type TicketFile } from "./ticket.ts";
 
 /** A blocker closed for a reason other than resolved, flagged on dependents. */
 export interface Flag {
@@ -51,12 +51,7 @@ export function claimedBy(claim: Claim, now: Date): string {
 export function frontier(tickets: readonly TicketFile[], now: Date): Frontier {
   const byNumber = new Map(tickets.map((t) => [t.number, t]));
 
-  /** A blocker is cleared once it is closed for any reason. */
-  const openBlockers = (t: Ticket): number[] =>
-    t.blockedBy.filter((n) => {
-      const blocker = byNumber.get(n);
-      return blocker?.parsed !== true || blocker.status === "open";
-    });
+  const openBlockers = (t: Ticket): number[] => openBlockersOf(t, byNumber);
 
   const flags = (t: Ticket): Flag[] =>
     t.blockedBy.flatMap((n) => {
@@ -115,4 +110,50 @@ export function frontier(tickets: readonly TicketFile[], now: Date): Frontier {
     });
   }
   return { entries, explanation };
+}
+
+/**
+ * A ticket's open blockers: a blocker is cleared once it is closed for any
+ * reason; unknown and unparseable blockers stay open.
+ */
+export function openBlockersOf(t: Ticket, byNumber: ReadonlyMap<number, TicketFile>): number[] {
+  return t.blockedBy.filter((n) => {
+    const blocker = byNumber.get(n);
+    return blocker?.parsed !== true || blocker.status === "open";
+  });
+}
+
+/** Every derived STATE word, in the order list footers count them. */
+export const STATES = [
+  "frontier",
+  "claimed",
+  "blocked",
+  "triage",
+  "unparseable",
+  ...CLOSING_REASONS,
+] as const;
+export type State = (typeof STATES)[number];
+
+export interface TicketState {
+  ticket: TicketFile;
+  state: State;
+  openBlockers: number[];
+}
+
+/**
+ * One derived state per ticket, in input order. For an open ticket a claim
+ * wins over open blockers, and open blockers win over a triage Role.
+ */
+export function ticketStates(tickets: readonly TicketFile[]): TicketState[] {
+  const byNumber = new Map(tickets.map((t) => [t.number, t]));
+  return tickets.map((t): TicketState => {
+    if (!t.parsed) return { ticket: t, state: "unparseable", openBlockers: [] };
+    if (t.status !== "open") return { ticket: t, state: t.status, openBlockers: [] };
+    const open = openBlockersOf(t, byNumber);
+    let state: State = "frontier";
+    if (t.claim !== undefined) state = "claimed";
+    else if (open.length > 0) state = "blocked";
+    else if (!TAKEABLE_ROLES.has(t.role)) state = "triage";
+    return { ticket: t, state, openBlockers: open };
+  });
 }
