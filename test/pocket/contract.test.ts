@@ -74,6 +74,18 @@ const invocations: Record<string, (t: TestContext) => Promise<string>> = {
     return (await pocket(["comment", "1", "-m", "Hi", "--json", "--as", "bot-7"], { cwd: root }))
       .stdout;
   },
+  resolve: async (t) => {
+    const root = tree(t, {
+      "map.md": "# Map\n\n## Decisions so far\n",
+      "issues/01-one.md": ticket({ title: "One", type: "grilling" }),
+    });
+    return (
+      await pocket(["resolve", "1", "--gist", "yes", "--json", "--as", "bot-7"], {
+        cwd: root,
+        stdin: "Yes.\n",
+      })
+    ).stdout;
+  },
 };
 
 function listEffort(t: TestContext): string {

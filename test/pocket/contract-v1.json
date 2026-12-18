@@ -66,6 +66,12 @@
       "holder": "object",
       "changed": "array"
     },
+    "resolve": {
+      "ticket": "number",
+      "holder": "object",
+      "decision": "string",
+      "changed": "array"
+    },
     "check": {
       "findings": "array",
       "counts": "object"

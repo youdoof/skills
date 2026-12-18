@@ -10,6 +10,7 @@ import { listCommand } from "./list.ts";
 import { newCommand } from "./new.ts";
 import { renderError, renderSuccess } from "./output.ts";
 import { releaseCommand } from "./release.ts";
+import { resolveCommand } from "./resolve.ts";
 import { setCommand } from "./set.ts";
 import { showCommand } from "./show.ts";
 
@@ -47,6 +48,7 @@ for (const command of [
   listCommand,
   claimCommand,
   releaseCommand,
+  resolveCommand,
   checkCommand,
   commentCommand,
   newCommand,

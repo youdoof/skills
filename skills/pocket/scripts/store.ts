@@ -1,6 +1,7 @@
 import { mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { EXIT, PocketError } from "./errors.ts";
+import { invalidMap, MAP_FILE } from "./map-index.ts";
 import { acquireLock, realLockDeps, type LockDeps } from "./lock.ts";
 import { readEffort, type Ticket, type TicketFile } from "./ticket.ts";
 import { invalidTicket, writeTicket } from "./writer.ts";
@@ -66,7 +67,18 @@ export async function writeEffort<T>(
   try {
     const { changes, result } = plan({ effort, tickets: readEffort(effort) });
     const files = changes.map((change) => {
-      if (change.kind === "text") return { file: change.file, text: change.text };
+      if (change.kind === "text") {
+        const why = change.file === MAP_FILE ? invalidMap(change.text) : undefined;
+        if (why !== undefined) {
+          throw new PocketError(
+            what,
+            `refusing to write ${change.file}: ${why}`,
+            "pocket check",
+            EXIT.refused,
+          );
+        }
+        return { file: change.file, text: change.text };
+      }
       const why = invalidTicket(change.ticket);
       if (why !== undefined) {
         throw new PocketError(
