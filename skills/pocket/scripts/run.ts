@@ -1,5 +1,6 @@
 import { parseArgs, type FlagSpec } from "./args.ts";
 import type { Command, GlobalFlags } from "./command.ts";
+import { checkCommand } from "./check.ts";
 import { claimCommand } from "./claim.ts";
 import { commentCommand } from "./comment.ts";
 import { PocketError, usageError } from "./errors.ts";
@@ -46,6 +47,7 @@ for (const command of [
   listCommand,
   claimCommand,
   releaseCommand,
+  checkCommand,
   commentCommand,
   newCommand,
   setCommand,

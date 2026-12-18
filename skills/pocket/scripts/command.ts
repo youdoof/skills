@@ -1,4 +1,5 @@
 import type { FlagSpec } from "./args.ts";
+import type { ExitCode } from "./errors.ts";
 import type { RunOptions } from "./run.ts";
 
 export interface GlobalFlags {
@@ -21,6 +22,8 @@ export interface CommandResult {
   /** Command-specific `--json` payload keys, merged into the envelope. */
   data: Record<string, unknown>;
   warnings: string[];
+  /** Exit code for a command that succeeds but reports failure (check errors); 0 when unset. */
+  exitCode?: ExitCode;
 }
 
 export interface Command {
