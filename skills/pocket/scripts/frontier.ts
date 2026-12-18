@@ -38,7 +38,7 @@ export const frontierCommand: Command = {
   flags: [],
   positionals: { min: 0, max: 0 },
   run: ({ options, global }) => {
-    const effort = currentEffort(options.cwd, global.effort, "frontier");
+    const effort = currentEffort(options.cwd, global.effort, "frontier", options.env);
     const tickets = readEffort(effort);
     const result = frontier(tickets, options.now);
     const warnings = tickets.flatMap((t) =>

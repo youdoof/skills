@@ -1,5 +1,8 @@
 import type { Command } from "./command.ts";
-import { currentEffort } from "./effort.ts";
+import type { CommandResult } from "./command.ts";
+import { currentEffort, effortName, enclosingEffort, type Env } from "./effort.ts";
+import { trackerRoot } from "./root.ts";
+import { summarize, summaryLines } from "./summary.ts";
 import { usageError } from "./errors.ts";
 import { STATES, ticketNumber, ticketStates, type State, type TicketState } from "./graph.ts";
 import { CLOSING_REASONS, readEffort } from "./ticket.ts";
@@ -12,8 +15,15 @@ table: # STATE KIND BLOCKED BY TITLE, then a footer counting tickets by state.
 STATE is one derived word: frontier, claimed, blocked, triage (needs-triage
 or needs-info), unparseable, or the closing reason. KIND is the Type or Role
 (- for neither). Open blockers are marked, as in *11*. The effort is the one
-holding the cwd, or the given path (the same as -e). On a tty, titles are
-cut to the terminal width; piped output is never cut.
+holding the cwd, or the given effort (the same as -e: a path from the cwd,
+then a name under the tracker root). On a tty, titles are cut to the
+terminal width; piped output is never cut.
+
+Outside every effort, a bare list prints one line per effort under the
+tracker root instead: open, frontier and claimed counts and whether it has a
+map or spec; efforts with nothing open come last. The root is .scratch/ at
+the main worktree's git top level (shared by every worktree), else the
+nearest .scratch/ above the cwd; POCKET_ROOT overrides it.
 
   --open        only tickets not closed (unparseable ones included)
   --state a,b   only tickets in the named states; the footer counts what is shown
@@ -97,6 +107,20 @@ function wanted(flags: ReadonlyMap<string, string | true>): (state: State) => bo
   return (state) => filters.every((keep) => keep(state));
 }
 
+/** Outside every effort: one line per effort under the tracker root. */
+function effortSummary(cwd: string, env: Env): CommandResult | undefined {
+  const root = trackerRoot(cwd, env);
+  if (root === undefined) return undefined;
+  const efforts = summarize(root);
+  const text =
+    efforts.length > 0
+      ? summaryLines(efforts)
+          .map((line) => `${line}\n`)
+          .join("")
+      : `no efforts under ${root}\n`;
+  return { text, warnings: [], data: { root, efforts } };
+}
+
 export const listCommand: Command = {
   name: "list",
   usage: USAGE,
@@ -107,7 +131,12 @@ export const listCommand: Command = {
   positionals: { min: 0, max: 1 },
   run: ({ options, global, positionals, flags }) => {
     const keep = wanted(flags);
-    const effort = currentEffort(options.cwd, positionals[0] ?? global.effort, "list");
+    const named = positionals[0] ?? global.effort;
+    if (named === undefined && enclosingEffort(options.cwd) === undefined) {
+      const summary = effortSummary(options.cwd, options.env);
+      if (summary !== undefined) return Promise.resolve(summary);
+    }
+    const effort = currentEffort(options.cwd, named, "list", options.env);
     const tickets = readEffort(effort);
     const states = ticketStates(tickets).filter((s) => keep(s.state));
     const warnings = tickets.flatMap((t) =>
@@ -118,6 +147,7 @@ export const listCommand: Command = {
       text,
       warnings,
       data: {
+        effort: effortName(effort, options.cwd, options.env),
         tickets: states.map(({ ticket, state, openBlockers }) => ({
           ticket: ticket.number,
           file: ticket.file,

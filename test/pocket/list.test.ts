@@ -143,6 +143,7 @@ void test("list --json gives one object per ticket with state and openBlockers, 
     command: "list",
     ok: true,
     warnings: ['issues/04-broken.md: unparseable: line 1: expected "# <title>"'],
+    effort: root,
     tickets: [
       {
         ticket: 1,

@@ -44,7 +44,8 @@ void test("outside any effort, frontier is refused and names -e", async (t) => {
   assert.deepEqual(result, {
     stdout: "",
     stderr:
-      "pocket: frontier: no effort holds the current directory\ntry: pocket -e <effort> frontier\n",
+      "pocket: frontier: no effort holds the current directory, and no tracker root was found\n" +
+      "try: pocket -e <path> frontier\n",
     code: 1,
   });
 });
@@ -303,7 +304,9 @@ void test("-e names the effort by a cwd-relative path", async (t) => {
   assert.equal((await pocket(["-e", "../garden", "frontier"], { cwd })).stdout, "01  -  Dig\n");
   assert.deepEqual(await pocket(["frontier", "-e", "."], { cwd }), {
     stdout: "",
-    stderr: "pocket: frontier: not an effort: .\ntry: pocket -e <effort> frontier\n",
+    stderr:
+      "pocket: frontier: not an effort: ., and no tracker root was found\n" +
+      "try: pocket -e <path> frontier\n",
     code: 1,
   });
 });
