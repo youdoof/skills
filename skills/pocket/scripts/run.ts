@@ -2,6 +2,7 @@ import { parseArgs, type FlagSpec } from "./args.ts";
 import type { Command, GlobalFlags } from "./command.ts";
 import { checkCommand } from "./check.ts";
 import { claimCommand } from "./claim.ts";
+import { closeCommand } from "./close.ts";
 import { commentCommand } from "./comment.ts";
 import { PocketError, usageError } from "./errors.ts";
 import { frontierCommand } from "./frontier.ts";
@@ -10,6 +11,8 @@ import { listCommand } from "./list.ts";
 import { newCommand } from "./new.ts";
 import { renderError, renderSuccess } from "./output.ts";
 import { releaseCommand } from "./release.ts";
+import { reopenCommand } from "./reopen.ts";
+import { resolveCommand } from "./resolve.ts";
 import { setCommand } from "./set.ts";
 import { showCommand } from "./show.ts";
 
@@ -47,6 +50,9 @@ for (const command of [
   listCommand,
   claimCommand,
   releaseCommand,
+  reopenCommand,
+  resolveCommand,
+  closeCommand,
   checkCommand,
   commentCommand,
   newCommand,

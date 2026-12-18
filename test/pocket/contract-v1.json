@@ -66,6 +66,26 @@
       "holder": "object",
       "changed": "array"
     },
+    "resolve": {
+      "ticket": "number",
+      "holder": "object",
+      "decision": "string",
+      "changed": "array"
+    },
+    "close": {
+      "ticket": "number",
+      "holder": "object",
+      "reason": "string",
+      "target": "null",
+      "mapLine": "string",
+      "changed": "array"
+    },
+    "reopen": {
+      "ticket": "number",
+      "was": "string",
+      "mapLine": "string",
+      "changed": "array"
+    },
     "check": {
       "findings": "array",
       "counts": "object",

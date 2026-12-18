@@ -74,6 +74,41 @@ const invocations: Record<string, (t: TestContext) => Promise<string>> = {
     return (await pocket(["comment", "1", "-m", "Hi", "--json", "--as", "bot-7"], { cwd: root }))
       .stdout;
   },
+  resolve: async (t) => {
+    const root = tree(t, {
+      "map.md": "# Map\n\n## Decisions so far\n",
+      "issues/01-one.md": ticket({ title: "One", type: "grilling" }),
+    });
+    return (
+      await pocket(["resolve", "1", "--gist", "yes", "--json", "--as", "bot-7"], {
+        cwd: root,
+        stdin: "Yes.\n",
+      })
+    ).stdout;
+  },
+  close: async (t) => {
+    const root = tree(t, {
+      "map.md": "# Map\n\n## Out of scope\n",
+      "issues/01-one.md": ticket({ title: "One", type: "research" }),
+    });
+    return (
+      await pocket(["close", "1", "out-of-scope", "-m", "No.", "--json", "--as", "bot-7"], {
+        cwd: root,
+      })
+    ).stdout;
+  },
+  reopen: async (t) => {
+    const root = tree(t, {
+      "map.md": "# Map\n\n## Out of scope\n\n- [One](issues/01-one.md): No.\n",
+      "issues/01-one.md": ticket({
+        title: "One",
+        type: "research",
+        status: "out-of-scope",
+        body: "## Answer\n\nNo.\n",
+      }),
+    });
+    return (await pocket(["reopen", "1", "--json"], { cwd: root })).stdout;
+  },
 };
 
 function listEffort(t: TestContext): string {
