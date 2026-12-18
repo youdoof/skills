@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
-import { claimedBy, derive, ticketNumber } from "./graph.ts";
+import { claimedBy, derive } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { claimJson } from "./holder.ts";
 import { legacyWarnings, reasonText, type TicketFile } from "./ticket.ts";
 

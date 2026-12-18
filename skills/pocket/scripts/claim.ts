@@ -1,7 +1,8 @@
 import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
 import { EXIT, PocketError } from "./errors.ts";
-import { claimedSince, derive, holderOf, ticketNumber } from "./graph.ts";
+import { claimedSince, derive, holderOf } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { claimJson, claimedByOther, holds, resolveHolder } from "./holder.ts";
 import { writeEffort } from "./store.ts";
 import { reasonText, type Ticket, type TicketFile } from "./ticket.ts";

@@ -2,7 +2,7 @@ import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
 import { claimStamp } from "./writer.ts";
 import { target } from "./claim.ts";
-import { ticketNumber } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { usageError } from "./errors.ts";
 import { resolveHolder } from "./holder.ts";
 import { writeEffort } from "./store.ts";

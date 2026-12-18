@@ -1,6 +1,7 @@
 import type { Command } from "./command.ts";
 import { currentEffort } from "./effort.ts";
-import { claimedSince, frontier, ticketNumber, type FrontierEntry } from "./graph.ts";
+import { claimedSince, frontier, type FrontierEntry } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { claimJson, holds, resolveHolder, type Holder } from "./holder.ts";
 import { readEffort, readWarnings, type Ticket, type TicketFile } from "./ticket.ts";
 

@@ -4,7 +4,7 @@ import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
 import { target } from "./claim.ts";
 import { EXIT, PocketError, usageError } from "./errors.ts";
-import { ticketNumber } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { claimedByOther, holds, resolveHolder } from "./holder.ts";
 import { appendIndexLine, MAP_FILE } from "./map-index.ts";
 import { addAnswer } from "./resolve.ts";

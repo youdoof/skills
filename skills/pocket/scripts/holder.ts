@@ -1,5 +1,6 @@
 import { EXIT, PocketError, usageError } from "./errors.ts";
-import { age, claimedBy } from "./graph.ts";
+import { claimedBy } from "./graph.ts";
+import { age } from "./output.ts";
 import { claimStamp } from "./writer.ts";
 import type { Claim } from "./ticket.ts";
 import type { GlobalFlags } from "./command.ts";

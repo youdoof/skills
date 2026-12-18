@@ -3,7 +3,9 @@ import { isAbsolute, join, normalize, relative, sep } from "node:path";
 import type { Command } from "./command.ts";
 import { currentEffort, effortName } from "./effort.ts";
 import { EXIT } from "./errors.ts";
-import { claimedBy, holderOf, ticketNumber } from "./graph.ts";
+import { MAP_SECTIONS } from "./map-index.ts";
+import { claimedBy, holderOf } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { writeEffort, type Changed } from "./store.ts";
 import { FILENAME, KEYS, readEffort, readTicket, type Ticket, type TicketFile } from "./ticket.ts";
 import { writeTicket } from "./writer.ts";
@@ -330,15 +332,6 @@ function checkFields(t: Ticket, header: readonly HeaderLine[], now: Date): Raw[]
   return findings;
 }
 
-/** The map's standard headings, in order. Fog stays prose: only these are checked. */
-const MAP_HEADINGS = [
-  "Destination",
-  "Notes",
-  "Decisions so far",
-  "Not yet specified",
-  "Out of scope",
-] as const;
-
 /** Edit distance, for spotting a misspelled heading. */
 function distance(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -357,7 +350,7 @@ function distance(a: string, b: string): number {
 /** The standard heading `text` is a misspelling of, if any. */
 function misspelling(text: string): string | undefined {
   const folded = text.toLowerCase().replace(/\s+/g, " ").trim();
-  return MAP_HEADINGS.find((h) => distance(folded, h.toLowerCase()) <= 2);
+  return MAP_SECTIONS.find((h) => distance(folded, h.toLowerCase()) <= 2);
 }
 
 interface MapLink {
@@ -383,7 +376,7 @@ function checkMap(dir: string, tickets: readonly TicketFile[]): Raw[] {
     const line = index + 1;
     const h2 = /^## (.*)$/.exec(text)?.[1]?.trim();
     if (h2 !== undefined) {
-      const standard = (MAP_HEADINGS as readonly string[]).includes(h2) ? h2 : misspelling(h2);
+      const standard = (MAP_SECTIONS as readonly string[]).includes(h2) ? h2 : misspelling(h2);
       if (standard !== undefined && standard !== h2) {
         add("misspelled-map-heading", null, line, `"## ${h2}" should read "## ${standard}"`);
       }
@@ -399,7 +392,7 @@ function checkMap(dir: string, tickets: readonly TicketFile[]): Raw[] {
       links.push({ target, line, section: sections.at(-1)?.heading });
     }
   }
-  for (const heading of MAP_HEADINGS) {
+  for (const heading of MAP_SECTIONS) {
     if (!found.has(heading)) add("missing-map-heading", null, null, `no "## ${heading}" heading`);
   }
   for (const { target, line } of links) {

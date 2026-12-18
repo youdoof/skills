@@ -1,3 +1,4 @@
+import { age, ticketNumber } from "./output.ts";
 import { CLOSING_REASONS, type Claim, type Ticket, type TicketFile } from "./ticket.ts";
 
 /** A blocker closed for a reason other than resolved, flagged on dependents. */
@@ -28,20 +29,6 @@ export interface Frontier {
 }
 
 const TAKEABLE_ROLES = new Set([undefined, "ready-for-agent", "ready-for-human"]);
-
-/** Ticket numbers are shown with at least two digits. */
-export function ticketNumber(number: number): string {
-  return String(number).padStart(2, "0");
-}
-
-/** Claim age as `45m`, `3h` or `2d`. */
-export function age(since: Date, now: Date): string {
-  const minutes = Math.max(0, Math.floor((now.getTime() - since.getTime()) / 60_000));
-  if (minutes < 60) return `${String(minutes)}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${String(hours)}h`;
-  return `${String(Math.floor(hours / 24))}d`;
-}
 
 /** Who holds a claim: `Pat Doe [a1b2c3d4]`, or `an unknown holder` for `Claim: unknown`. */
 export function holderOf(claim: Claim): string {

@@ -4,14 +4,8 @@ import { currentEffort, effortName, enclosingEffort, type Env } from "./effort.t
 import { trackerRoot } from "./root.ts";
 import { summarize, summaryLines } from "./summary.ts";
 import { usageError } from "./errors.ts";
-import {
-  STATES,
-  claimAge,
-  ticketNumber,
-  ticketStates,
-  type State,
-  type TicketState,
-} from "./graph.ts";
+import { STATES, claimAge, ticketStates, type State, type TicketState } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { claimJson } from "./holder.ts";
 import { CLOSING_REASONS, readEffort, readWarnings } from "./ticket.ts";
 

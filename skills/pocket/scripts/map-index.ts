@@ -1,7 +1,7 @@
 /** The map file of an effort, relative to the effort. */
 export const MAP_FILE = "map.md";
 
-/** The structured sections of a map, by their exact headings. */
+/** The structured sections of a map, by their exact headings. Fog stays prose: only these are checked. */
 export const MAP_SECTIONS = [
   "Destination",
   "Notes",

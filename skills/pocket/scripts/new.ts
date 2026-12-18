@@ -1,6 +1,6 @@
 import type { Command } from "./command.ts";
 import { currentEffort } from "./effort.ts";
-import { ticketNumber } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { usageError } from "./errors.ts";
 import { checkBlockers, numberList, roleValue, stringFlag, typeValue } from "./fields.ts";
 import { writeEffort } from "./store.ts";
