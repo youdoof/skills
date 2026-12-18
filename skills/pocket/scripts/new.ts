@@ -46,7 +46,7 @@ export const newCommand: Command = {
     }
     const blockedBy =
       numberList(stringFlag(flags, "--blocked-by"), "--blocked-by", "new", help, true) ?? [];
-    const effort = currentEffort(options.cwd, global.effort, "new");
+    const effort = currentEffort(options.cwd, global.effort, "new", options.env);
     const body = await options.stdin();
     const created = options.now.toISOString().slice(0, 10);
     const { changed, result } = await writeEffort(effort, "new", ({ tickets }) => {

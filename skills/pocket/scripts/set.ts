@@ -70,7 +70,7 @@ export const setCommand: Command = {
       throw usageError(what, `both added and removed: ${blockerLine(both)}`, HELP);
     }
 
-    const found = findTicket(ref, options.cwd, global.effort, "set");
+    const found = findTicket(ref, options.cwd, global.effort, "set", options.env);
     const label = ticketNumber(found.ticket.number);
     const { changed, result } = await writeEffort(found.effort, what, ({ tickets }) => {
       const ticket = lockedTicket(tickets, found.ticket.file, what);
