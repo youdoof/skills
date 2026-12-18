@@ -1,4 +1,7 @@
-import { usageError } from "./errors.ts";
+import { EXIT, PocketError, usageError } from "./errors.ts";
+import { age, claimedBy } from "./graph.ts";
+import { claimStamp } from "./writer.ts";
+import type { Claim } from "./ticket.ts";
 import type { GlobalFlags } from "./command.ts";
 import type { RunOptions } from "./run.ts";
 
@@ -37,4 +40,34 @@ export function resolveHolder(
     `no session: ${SESSION_ENV} is unset; pass --as <name>`,
     `${retry} --as <name>`,
   );
+}
+
+/** True when `claim` belongs to `holder`. Only the session part is compared. */
+export function holds(holder: Holder, claim: Claim | undefined): boolean {
+  return claim?.session === holder.session;
+}
+
+/**
+ * The refusal for acting on a ticket another Holder has claimed: names them,
+ * the claim's age, and `retry` (which should end in `--take-over`).
+ */
+export function claimedByOther(claim: Claim, now: Date, what: string, retry: string): PocketError {
+  return new PocketError(what, claimedBy(claim, now), retry, EXIT.refused);
+}
+
+/** A claim as `--json` reports it, with its age. */
+export interface ClaimJson {
+  human: string;
+  session: string;
+  time: string;
+  age: string;
+}
+
+export function claimJson(claim: Claim, now: Date): ClaimJson {
+  return {
+    human: claim.human,
+    session: claim.session,
+    time: claimStamp(claim.time),
+    age: age(claim.time, now),
+  };
 }

@@ -23,13 +23,13 @@ void test("list shows every ticket in number order with a derived STATE and a fo
   const result = await pocket(["list"], { cwd: root });
   assert.deepEqual(result, {
     stdout:
-      "#   STATE     KIND             BLOCKED BY  TITLE\n" +
-      "01  resolved  task             -           Lay the base\n" +
-      "02  frontier  ready-for-agent  -           Raise the walls\n" +
-      "03  blocked   ready-for-agent  01, *02*    Roof it\n" +
-      "10  claimed   -                -           Paint\n" +
-      "11  triage    needs-info       -           Garden?\n" +
-      "12  wontfix   -                -           Pool\n" +
+      "#   STATE       KIND             BLOCKED BY  TITLE\n" +
+      "01  resolved    task             -           Lay the base\n" +
+      "02  frontier    ready-for-agent  -           Raise the walls\n" +
+      "03  blocked     ready-for-agent  01, *02*    Roof it\n" +
+      "10  claimed 3h  -                -           Paint\n" +
+      "11  triage      needs-info       -           Garden?\n" +
+      "12  wontfix     -                -           Pool\n" +
       "6 tickets: 1 frontier, 1 claimed, 1 blocked, 1 triage, 1 resolved, 1 wontfix\n",
     stderr: "",
     code: 0,
@@ -71,7 +71,7 @@ void test("list --open drops closed tickets and keeps unparseable ones, which mi
     result.stdout,
     "#   STATE        KIND          BLOCKED BY  TITLE\n" +
       "02  frontier     -             -           Free\n" +
-      "03  claimed      -             -           Held\n" +
+      "03  claimed 3h   -             -           Held\n" +
       "04  triage       needs-triage  -           Raw\n" +
       "06  unparseable  -             -           issues/06-broken.md\n" +
       "4 tickets: 1 frontier, 1 claimed, 1 triage, 1 unparseable\n",
@@ -83,7 +83,7 @@ void test("list --state keeps only the named states", async (t) => {
   assert.equal(
     result.stdout,
     "#   STATE         KIND  BLOCKED BY  TITLE\n" +
-      "03  claimed       -     -           Held\n" +
+      "03  claimed 3h    -     -           Held\n" +
       "05  out-of-scope  -     -           Dropped\n" +
       "2 tickets: 1 claimed, 1 out-of-scope\n",
   );
@@ -153,6 +153,7 @@ void test("list --json gives one object per ticket with state and openBlockers, 
         kind: "task",
         blockedBy: [],
         openBlockers: [],
+        claim: null,
       },
       {
         ticket: 3,
@@ -162,6 +163,7 @@ void test("list --json gives one object per ticket with state and openBlockers, 
         kind: null,
         blockedBy: [1, 2],
         openBlockers: [2],
+        claim: null,
       },
       {
         ticket: 4,
@@ -171,6 +173,7 @@ void test("list --json gives one object per ticket with state and openBlockers, 
         kind: null,
         blockedBy: [],
         openBlockers: [],
+        claim: null,
       },
     ],
     counts: {
@@ -186,4 +189,32 @@ void test("list --json gives one object per ticket with state and openBlockers, 
       moved: 0,
     },
   });
+});
+
+void test("a claimed ticket's STATE carries the claim's age, and --json the claim", async (t) => {
+  const root = tree(t, {
+    "issues/01-held.md": ticket({ title: "Held", claim: "Pat Doe [a1b2c3d4] 2026-11-18T12:00Z" }),
+    "issues/02-free.md": ticket({ title: "Free" }),
+  });
+  const result = await pocket(["list"], { cwd: root });
+  assert.equal(
+    result.stdout,
+    "#   STATE        KIND  BLOCKED BY  TITLE\n" +
+      "01  claimed 30d  -     -           Held\n" +
+      "02  frontier     -     -           Free\n" +
+      "2 tickets: 1 frontier, 1 claimed\n",
+  );
+  const json = JSON.parse((await pocket(["list", "--json"], { cwd: root })).stdout) as {
+    tickets: { state: string; claim: unknown }[];
+  };
+  assert.deepEqual(
+    json.tickets.map(({ state, claim }) => ({ state, claim })),
+    [
+      {
+        state: "claimed",
+        claim: { human: "Pat Doe", session: "a1b2c3d4", time: "2026-11-18T12:00Z", age: "30d" },
+      },
+      { state: "frontier", claim: null },
+    ],
+  );
 });
