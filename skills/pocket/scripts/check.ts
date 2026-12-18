@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join, normalize, relative, sep } from "node:path";
+import { isAbsolute, join, normalize, relative, sep } from "node:path";
 import type { Command } from "./command.ts";
 import { currentEffort, effortName } from "./effort.ts";
 import { EXIT } from "./errors.ts";
@@ -442,9 +442,11 @@ function plural(count: number, word: string): string {
   return `${String(count)} ${word}${count === 1 ? "" : "s"}`;
 }
 
-/** A finding's place for text output: its file from the cwd, and line. */
+/** A finding's place for text output: its file from the cwd (absolute outside it), and line. */
 function location(cwd: string, dir: string, f: Finding): string {
-  const file = relative(cwd, join(dir, f.file)).split(sep).join("/");
+  const full = join(dir, f.file);
+  const path = relative(cwd, full);
+  const file = path.startsWith("..") || isAbsolute(path) ? full : path.split(sep).join("/");
   return f.line === null ? file : `${file}:${String(f.line)}`;
 }
 
