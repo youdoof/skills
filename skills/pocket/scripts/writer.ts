@@ -1,4 +1,4 @@
-import { readTicket, type Claim, type Ticket } from "./ticket.ts";
+import { readTicket, reasonText, type Claim, type Ticket } from "./ticket.ts";
 
 /** Ticket numbers are written with at least two digits. */
 function padded(number: number): string {
@@ -8,6 +8,11 @@ function padded(number: number): string {
 /** A claim time as written in the header: `YYYY-MM-DDTHH:MMZ`, UTC. */
 export function claimStamp(time: Date): string {
   return `${time.toISOString().slice(0, 16)}Z`;
+}
+
+/** A `Created` or `Closed` date: the UTC day of `now`, `YYYY-MM-DD`. */
+export function dateStamp(now: Date): string {
+  return now.toISOString().slice(0, 10);
 }
 
 export function formatClaim(claim: Claim): string {
@@ -61,7 +66,7 @@ export function invalidTicket(t: Ticket): string | undefined {
   if (t.blockedBy.includes(t.number)) return "a ticket cannot block itself";
   const text = writeTicket(t);
   const back = readTicket(t.number, t.file, text);
-  if (!back.parsed) return `writes unreadable text: ${back.reason}`;
+  if (!back.parsed) return `writes unreadable text: ${reasonText(back.reason)}`;
   if (writeTicket(back) !== text) return "writes text that does not read back canonically";
   return undefined;
 }

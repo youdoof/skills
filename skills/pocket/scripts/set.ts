@@ -3,7 +3,7 @@ import { target as lockedTicket } from "./claim.ts";
 import type { Command } from "./command.ts";
 import { EXIT, PocketError, usageError } from "./errors.ts";
 import { checkBlockers, numberList, roleValue, stringFlag, typeValue } from "./fields.ts";
-import { ticketNumber } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { writeEffort } from "./store.ts";
 import type { Ticket } from "./ticket.ts";
 

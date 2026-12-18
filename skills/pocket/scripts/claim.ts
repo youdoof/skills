@@ -1,10 +1,11 @@
 import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
 import { EXIT, PocketError } from "./errors.ts";
-import { claimedSince, derive, holderOf, ticketNumber } from "./graph.ts";
+import { claimedSince, derive, holderOf } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { claimJson, claimedByOther, holds, resolveHolder } from "./holder.ts";
 import { writeEffort } from "./store.ts";
-import type { Ticket, TicketFile } from "./ticket.ts";
+import { reasonText, type Ticket, type TicketFile } from "./ticket.ts";
 
 const USAGE = `usage: pocket claim <N | issues/<N>-<slug>.md> [--take-over] [-e <effort>] [--as <name>] [--json]
 
@@ -28,7 +29,7 @@ export function target(tickets: readonly TicketFile[], file: string, what: strin
   if (!found.parsed) {
     throw new PocketError(
       what,
-      `${found.file} is unparseable: ${found.reason}`,
+      `${found.file} is unparseable: ${reasonText(found.reason)}`,
       `fix the header of ${found.file}`,
       EXIT.refused,
     );

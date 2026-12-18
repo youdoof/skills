@@ -1,13 +1,14 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
 import { target } from "./claim.ts";
 import { EXIT, PocketError, usageError } from "./errors.ts";
-import { ticketNumber } from "./graph.ts";
-import { claimedByOther, holds, resolveHolder } from "./holder.ts";
-import { appendIndexLine, MAP_FILE } from "./map-index.ts";
-import { addAnswer } from "./resolve.ts";
+import { ticketNumber } from "./output.ts";
+import { resolveHolder } from "./holder.ts";
+import { MAP_FILE } from "./map-index.ts";
+import { checkClosable, closedTicket, mapLineChange } from "./closing.ts";
+import { dateStamp } from "./writer.ts";
 import { writeEffort, type Change } from "./store.ts";
 
 const USAGE = `usage: pocket close <N | issues/<N>-<slug>.md> <reason> [<target>] [-m "<line>"] [--take-over] [-e <effort>] [--as <name>] [--json]
@@ -144,27 +145,14 @@ export const closeCommand: Command = {
     const holder = resolveHolder(global, options, "close", again);
     const found = findTicket(ref, options.cwd, global.effort, "close", options.env);
     const label = ticketNumber(found.ticket.number);
-    const closed = options.now.toISOString().slice(0, 10);
+    const closed = dateStamp(options.now);
+    const closer = { holder, takeOver: flags.has("--take-over"), now: options.now, what, again };
     const { changed, result: mapLine } = await writeEffort<string | undefined>(
       found.effort,
       what,
       ({ effort, tickets }) => {
         const ticket = target(tickets, found.ticket.file, what);
-        if (ticket.status !== "open") {
-          throw new PocketError(
-            what,
-            `ticket is ${ticket.status}`,
-            `pocket reopen ${label}`,
-            EXIT.refused,
-          );
-        }
-        if (
-          ticket.claim !== undefined &&
-          !holds(holder, ticket.claim) &&
-          !flags.has("--take-over")
-        ) {
-          throw claimedByOther(ticket.claim, options.now, what, `${again} --take-over`);
-        }
+        checkClosable(ticket, closer);
         if (supersededBy !== undefined) {
           const by = Number(supersededBy);
           if (by === ticket.number) {
@@ -184,50 +172,21 @@ export const closeCommand: Command = {
             );
           }
         }
-        if (/^## Answer\s*$/m.test(ticket.rest)) {
-          throw new PocketError(
-            what,
-            `${ticket.file} already has ## Answer`,
-            `rename or remove it by hand, then: ${again}`,
-            EXIT.refused,
-          );
-        }
         const changes: Change[] = [
-          {
-            kind: "ticket",
-            ticket: {
-              ...ticket,
-              status: reason,
-              supersededBy,
-              movedTo,
-              closed,
-              claim: undefined,
-              role: undefined,
-              rest: addAnswer(ticket.rest, note),
-            },
-            action: "closed",
-          },
+          closedTicket(
+            ticket,
+            { status: reason, closed, answer: note, action: "closed" },
+            { supersededBy, movedTo },
+          ),
         ];
         const mapPath = join(effort, MAP_FILE);
         if (reason !== "out-of-scope" || !existsSync(mapPath)) {
           return { changes, result: undefined };
         }
         const line = `- [${ticket.title}](${ticket.file}): ${note}`;
-        const map = appendIndexLine(readFileSync(mapPath, "utf8"), "Out of scope", line);
-        if ("why" in map) {
-          throw new PocketError(
-            what,
-            `${MAP_FILE}: ${map.why}; the out-of-scope line would be dropped`,
-            `add one "## Out of scope" heading to ${MAP_FILE}, then: ${again}`,
-            EXIT.refused,
-          );
-        }
-        changes.push({
-          kind: "text",
-          file: MAP_FILE,
-          text: map.text,
-          action: "out-of-scope-added",
-        });
+        changes.push(
+          mapLineChange(effort, "Out of scope", line, "out-of-scope", "out-of-scope-added", closer),
+        );
         return { changes, result: line };
       },
     );

@@ -222,7 +222,7 @@ void test("an empty frontier exits 0 and explains which ticket waits on which, w
     stdout:
       "nothing takeable: 10 claimed by Pat Doe [a1b2c3d4] 2d ago; 11 waits on 10 (claimed by Pat Doe [a1b2c3d4] 2d ago); " +
       "12 needs-triage; 13 waits on 11, 12, 99 (unknown); 14 claimed by - [s1] 45m ago; 15 claimed by Lee [s2] 4h ago\n",
-    stderr: "",
+    stderr: "warning: issues/13-both.md: legacy: line 4: Blocked by should read 11, 12, 99\n",
     code: 0,
   });
 });

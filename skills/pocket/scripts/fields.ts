@@ -1,5 +1,5 @@
 import { EXIT, PocketError, usageError } from "./errors.ts";
-import { ticketNumber } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { ROLES, TYPES, type Role, type TicketFile } from "./ticket.ts";
 
 /**

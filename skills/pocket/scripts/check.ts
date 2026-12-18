@@ -3,7 +3,9 @@ import { isAbsolute, join, normalize, relative, sep } from "node:path";
 import type { Command } from "./command.ts";
 import { currentEffort, effortName } from "./effort.ts";
 import { EXIT } from "./errors.ts";
-import { claimedBy, holderOf, ticketNumber } from "./graph.ts";
+import { MAP_SECTIONS } from "./map-index.ts";
+import { claimedBy, holderOf } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { writeEffort, type Changed } from "./store.ts";
 import { FILENAME, KEYS, readEffort, readTicket, type Ticket, type TicketFile } from "./ticket.ts";
 import { writeTicket } from "./writer.ts";
@@ -200,7 +202,7 @@ function checkGraph(tickets: readonly TicketFile[], texts: ReadonlyMap<string, s
   const blockedByLine = new Map<number, { file: string; line: number | null }>();
   for (const t of tickets) {
     if (!t.parsed) {
-      if (t.reason !== "duplicate ticket number") continue;
+      if (t.reason.code !== "duplicate-number") continue;
       const others = tickets.filter((o) => o.number === t.number && o.file !== t.file);
       findings.push({
         code: "duplicate-number",
@@ -245,9 +247,6 @@ function checkGraph(tickets: readonly TicketFile[], texts: ReadonlyMap<string, s
 
 const STALE_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Reader failures that the header findings already report. */
-const COVERED_REASONS = /unknown key|^duplicate ticket number$/;
-
 /**
  * Why an unparseable ticket failed, from its raw header: unknown keys,
  * `Labels:` lines and keys out of order are named; any other failure is
@@ -278,14 +277,14 @@ function checkUnparseable(t: TicketFile & { parsed: false }, header: readonly He
     }
     latest = { key, position };
   }
-  if (!COVERED_REASONS.test(t.reason)) {
-    const match = /^line (\d+): (.*)$/.exec(t.reason);
+  // Unknown keys and duplicate numbers are already reported under their own codes.
+  if (t.reason.code === "unparseable") {
     findings.push({
       code: "unparseable",
       ticket: t.number,
       file: t.file,
-      line: match?.[1] === undefined ? null : Number(match[1]),
-      message: `unparseable: ${match?.[2] ?? t.reason}`,
+      line: t.reason.line,
+      message: `unparseable: ${t.reason.text}`,
     });
   }
   return findings;
@@ -333,15 +332,6 @@ function checkFields(t: Ticket, header: readonly HeaderLine[], now: Date): Raw[]
   return findings;
 }
 
-/** The map's standard headings, in order. Fog stays prose: only these are checked. */
-const MAP_HEADINGS = [
-  "Destination",
-  "Notes",
-  "Decisions so far",
-  "Not yet specified",
-  "Out of scope",
-] as const;
-
 /** Edit distance, for spotting a misspelled heading. */
 function distance(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -360,7 +350,7 @@ function distance(a: string, b: string): number {
 /** The standard heading `text` is a misspelling of, if any. */
 function misspelling(text: string): string | undefined {
   const folded = text.toLowerCase().replace(/\s+/g, " ").trim();
-  return MAP_HEADINGS.find((h) => distance(folded, h.toLowerCase()) <= 2);
+  return MAP_SECTIONS.find((h) => distance(folded, h.toLowerCase()) <= 2);
 }
 
 interface MapLink {
@@ -386,7 +376,7 @@ function checkMap(dir: string, tickets: readonly TicketFile[]): Raw[] {
     const line = index + 1;
     const h2 = /^## (.*)$/.exec(text)?.[1]?.trim();
     if (h2 !== undefined) {
-      const standard = (MAP_HEADINGS as readonly string[]).includes(h2) ? h2 : misspelling(h2);
+      const standard = (MAP_SECTIONS as readonly string[]).includes(h2) ? h2 : misspelling(h2);
       if (standard !== undefined && standard !== h2) {
         add("misspelled-map-heading", null, line, `"## ${h2}" should read "## ${standard}"`);
       }
@@ -402,7 +392,7 @@ function checkMap(dir: string, tickets: readonly TicketFile[]): Raw[] {
       links.push({ target, line, section: sections.at(-1)?.heading });
     }
   }
-  for (const heading of MAP_HEADINGS) {
+  for (const heading of MAP_SECTIONS) {
     if (!found.has(heading)) add("missing-map-heading", null, null, `no "## ${heading}" heading`);
   }
   for (const { target, line } of links) {

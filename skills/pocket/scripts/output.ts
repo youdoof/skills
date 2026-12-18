@@ -5,6 +5,20 @@ import type { RunResult } from "./run.ts";
 /** The `--json` envelope version. Keys are only ever added while it stays 1. */
 export const ENVELOPE_VERSION = 1;
 
+/** Ticket numbers are shown with at least two digits. */
+export function ticketNumber(number: number): string {
+  return String(number).padStart(2, "0");
+}
+
+/** Claim age as `45m`, `3h` or `2d`. */
+export function age(since: Date, now: Date): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - since.getTime()) / 60_000));
+  if (minutes < 60) return `${String(minutes)}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${String(hours)}h`;
+  return `${String(Math.floor(hours / 24))}d`;
+}
+
 function warningLines(warnings: readonly string[]): string {
   return warnings.map((w) => `warning: ${w}\n`).join("");
 }

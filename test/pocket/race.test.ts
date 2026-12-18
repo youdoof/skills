@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { LOCK_FILE } from "../../skills/pocket/scripts/lock.ts";
-import { readTicket } from "../../skills/pocket/scripts/ticket.ts";
 import { ticket, tree, treeDigest } from "./fixtures.ts";
+import { pocket } from "./harness.ts";
 
 /** Spawned tests of the write path: real processes, real lock, real clock. */
 const ENTRY = fileURLToPath(new URL("../../skills/pocket/scripts/pocket", import.meta.url));
@@ -75,11 +75,15 @@ void test("8 concurrent claims of one ticket: exactly one wins, seven are refuse
     assert.equal(loser.code, 1, loser.stderr);
     assert.match(loser.stderr, /^pocket: claim 01: claimed by .+ \[racer-\d\] 0m ago\n/);
   }
-  const text = readFileSync(join(root, "issues/01-dig-beds.md"), "utf8");
-  const parsed = readTicket(1, "issues/01-dig-beds.md", text);
-  assert.ok(parsed.parsed);
+  const checked = await pocket(["check"], { cwd: root });
+  assert.deepEqual(checked, { stdout: "check: no findings\n", stderr: "", code: 0 });
+  const shown = JSON.parse((await pocket(["show", "1", "--json"], { cwd: root })).stdout) as {
+    state: string;
+    claim: { session: string } | null;
+  };
   const winner = sessions.find((s) => winners[0]?.stdout.includes(`[${s}]`));
-  assert.equal(parsed.claim?.session, winner);
+  assert.equal(shown.state, "claimed");
+  assert.equal(shown.claim?.session, winner);
   assert.equal(existsSync(join(root, LOCK_FILE)), false);
 });
 

@@ -3,10 +3,12 @@ import { join, resolve as resolvePath } from "node:path";
 import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
 import { target } from "./claim.ts";
-import { EXIT, PocketError, usageError } from "./errors.ts";
-import { ticketNumber } from "./graph.ts";
-import { claimedByOther, holds, resolveHolder } from "./holder.ts";
-import { appendIndexLine, MAP_FILE } from "./map-index.ts";
+import { checkClosable, closedTicket, mapLineChange } from "./closing.ts";
+import { usageError } from "./errors.ts";
+import { ticketNumber } from "./output.ts";
+import { resolveHolder } from "./holder.ts";
+import { MAP_FILE } from "./map-index.ts";
+import { dateStamp } from "./writer.ts";
 import { writeEffort, type Change } from "./store.ts";
 
 const USAGE = `usage: pocket resolve <N | issues/<N>-<slug>.md> [--gist "<line>"] [--answer-file <path>] [--take-over] [-e <effort>] [--as <name>] [--json]
@@ -27,20 +29,6 @@ Holder's claim is refused with their name and the claim's age.
   --answer-file <path>  read the answer from a file instead of stdin
   --take-over           resolve despite another Holder's claim
 `;
-
-/**
- * `rest` with `## Answer` holding `answer`: before an existing `## Comments`
- * section, else at the end of the body. Everything else is kept verbatim.
- */
-export function addAnswer(rest: string, answer: string): string {
-  const lines = rest.split("\n");
-  const comments = lines.findIndex((line) => line.trimEnd() === "## Comments");
-  const at = comments === -1 ? lines.length : comments;
-  const before = lines.slice(0, at).join("\n").replace(/\s+$/, "");
-  const after = lines.slice(at).join("\n");
-  const block = `## Answer\n\n${answer}\n`;
-  return `${before === "" ? "\n" : `${before}\n\n`}${block}${after === "" ? "" : `\n${after}`}`;
-}
 
 /** The answer text: from --answer-file, or else stdin, trimmed and checked. */
 async function readAnswer(
@@ -111,53 +99,22 @@ export const resolveCommand: Command = {
     );
     const found = findTicket(ref, options.cwd, global.effort, "resolve", options.env);
     const label = ticketNumber(found.ticket.number);
-    const closed = options.now.toISOString().slice(0, 10);
+    const closed = dateStamp(options.now);
+    const closer = {
+      holder,
+      takeOver: flags.has("--take-over"),
+      now: options.now,
+      what,
+      again: `pocket resolve ${ref}`,
+    };
     const { changed, result } = await writeEffort<Outcome>(
       found.effort,
       what,
       ({ effort, tickets }) => {
         const ticket = target(tickets, found.ticket.file, what);
-        if (ticket.status !== "open") {
-          throw new PocketError(
-            what,
-            `ticket is ${ticket.status}`,
-            `pocket reopen ${label}`,
-            EXIT.refused,
-          );
-        }
-        if (
-          ticket.claim !== undefined &&
-          !holds(holder, ticket.claim) &&
-          !flags.has("--take-over")
-        ) {
-          throw claimedByOther(
-            ticket.claim,
-            options.now,
-            what,
-            `pocket resolve ${ref} --take-over`,
-          );
-        }
-        if (/^## Answer\s*$/m.test(ticket.rest)) {
-          throw new PocketError(
-            what,
-            `${ticket.file} already has ## Answer`,
-            `rename or remove it by hand, then: pocket resolve ${ref}`,
-            EXIT.refused,
-          );
-        }
+        checkClosable(ticket, closer);
         const changes: Change[] = [
-          {
-            kind: "ticket",
-            ticket: {
-              ...ticket,
-              status: "resolved",
-              closed,
-              claim: undefined,
-              role: undefined,
-              rest: addAnswer(ticket.rest, answer),
-            },
-            action: "resolved",
-          },
+          closedTicket(ticket, { status: "resolved", closed, answer, action: "resolved" }),
         ];
         const mapPath = join(effort, MAP_FILE);
         if (ticket.type === undefined || !existsSync(mapPath)) {
@@ -178,16 +135,9 @@ export const resolveCommand: Command = {
           );
         }
         const decision = `- [${ticket.title}](${ticket.file}): ${gist}`;
-        const map = appendIndexLine(readFileSync(mapPath, "utf8"), "Decisions so far", decision);
-        if ("why" in map) {
-          throw new PocketError(
-            what,
-            `${MAP_FILE}: ${map.why}; the decision line would be dropped`,
-            `add one "## Decisions so far" heading to ${MAP_FILE}, then: pocket resolve ${ref}`,
-            EXIT.refused,
-          );
-        }
-        changes.push({ kind: "text", file: MAP_FILE, text: map.text, action: "decision-added" });
+        changes.push(
+          mapLineChange(effort, "Decisions so far", decision, "decision", "decision-added", closer),
+        );
         return { changes, result: { decision, ignored: undefined } };
       },
     );

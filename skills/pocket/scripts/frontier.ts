@@ -1,8 +1,9 @@
 import type { Command } from "./command.ts";
 import { currentEffort } from "./effort.ts";
-import { claimedSince, frontier, ticketNumber, type FrontierEntry } from "./graph.ts";
+import { claimedSince, frontier, type FrontierEntry } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { claimJson, holds, resolveHolder, type Holder } from "./holder.ts";
-import { readEffort, type Ticket, type TicketFile } from "./ticket.ts";
+import { readEffort, readWarnings, type Ticket, type TicketFile } from "./ticket.ts";
 
 const USAGE = `usage: pocket frontier [--mine] [-e <effort>] [--as <name>] [--json]
 
@@ -11,6 +12,8 @@ open, every blocker closed, unclaimed, and Role unset, ready-for-agent or
 ready-for-human. Each line is the number, the Type or Role (- for neither),
 any blocker closed for a reason other than resolved (!07 wontfix), and the
 title. Unknown blockers and unparseable tickets count as blocking.
+Unparseable files and legacy shapes give one warning each on stderr; pocket
+check --fix rewrites the legacy ones.
 
 An empty frontier exits 0 and says why: which ticket waits on which, who
 holds a claim and for how long, and which tickets need triage.
@@ -68,9 +71,7 @@ export const frontierCommand: Command = {
       : undefined;
     const effort = currentEffort(options.cwd, global.effort, "frontier", options.env);
     const tickets = readEffort(effort);
-    const warnings = tickets.flatMap((t) =>
-      t.parsed ? [] : [`${t.file}: unparseable: ${t.reason}`],
-    );
+    const warnings = readWarnings(tickets);
     if (holder !== undefined) {
       const held = mine(tickets, holder);
       return Promise.resolve({

@@ -4,8 +4,9 @@ import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
 import { target } from "./claim.ts";
 import { EXIT, PocketError } from "./errors.ts";
-import { ticketNumber } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { MAP_FILE, removeIndexLine, type MapSection } from "./map-index.ts";
+import { dateStamp } from "./writer.ts";
 import { writeEffort, type Change } from "./store.ts";
 import type { Status, Ticket } from "./ticket.ts";
 
@@ -76,7 +77,7 @@ export const reopenCommand: Command = {
     const what = `reopen ${ref}`;
     const found = findTicket(ref, options.cwd, global.effort, "reopen", options.env);
     const label = ticketNumber(found.ticket.number);
-    const today = options.now.toISOString().slice(0, 10);
+    const today = dateStamp(options.now);
     const { changed, result } = await writeEffort<Outcome>(
       found.effort,
       what,

@@ -87,13 +87,55 @@ export interface Ticket {
   legacy?: Legacy[];
 }
 
+/**
+ * Why the reader could not read a ticket file. `code` names the failures
+ * check reports under their own finding code; every other one is
+ * `unparseable`.
+ */
+export interface Reason {
+  code: "unknown-key" | "duplicate-number" | "unparseable";
+  /** 1-based line, or null when the failure is not tied to one line. */
+  line: number | null;
+  /** What failed, e.g. `unknown key Labels`. */
+  text: string;
+}
+
+/** A reason as one phrase: `line 4: unknown key Labels`, or the text alone. */
+export function reasonText(reason: Reason): string {
+  return reason.line === null ? reason.text : `line ${String(reason.line)}: ${reason.text}`;
+}
+
+/**
+ * A warning line about one file, shared by every reader warning:
+ * `issues/07-x.md: unparseable: line 4: unknown key Owner`.
+ */
+function fileWarning(file: string, kind: string, line: number | null, text: string): string {
+  return `${file}: ${kind}: ${reasonText({ code: "unparseable", line, text })}`;
+}
+
+/** One warning per legacy shape the reader accepted in `t`. */
+export function legacyWarnings(t: Ticket): string[] {
+  return (t.legacy ?? []).map((l) => fileWarning(t.file, "legacy", l.line, l.message));
+}
+
+/**
+ * The warnings a read of an effort gives: one per unparseable file and one
+ * per legacy shape, in ticket order.
+ */
+export function readWarnings(tickets: readonly TicketFile[]): string[] {
+  return tickets.flatMap((t) =>
+    t.parsed
+      ? legacyWarnings(t)
+      : [fileWarning(t.file, "unparseable", t.reason.line, t.reason.text)],
+  );
+}
+
 /** A ticket file the reader could not read. Counts as blocking. */
 export interface Unparseable {
   parsed: false;
   number: number;
   file: string;
-  /** Why, e.g. `line 4: unknown key Labels`. */
-  reason: string;
+  reason: Reason;
 }
 
 export type TicketFile = Ticket | Unparseable;
@@ -119,7 +161,15 @@ export const FILENAME = /^(\d+)-(.+)\.md$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const CLAIM = /^(.+) \[([^\]\s]+)\] (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z)$/;
 
-class ReadError extends Error {}
+class ReadError extends Error {
+  readonly line: number | null;
+  readonly code: Reason["code"];
+  constructor(text: string, line: number | null = null, code: Reason["code"] = "unparseable") {
+    super(text);
+    this.line = line;
+    this.code = code;
+  }
+}
 
 function includes<T extends string>(list: readonly T[], value: string): value is T {
   return (list as readonly string[]).includes(value);
@@ -249,17 +299,16 @@ function readHeader(lines: readonly string[], first: number, legacy: Legacy[]): 
   let latest: { key: Key; position: number } | undefined;
   for (const [index, line] of lines.entries()) {
     const number = index + first;
-    const at = `line ${String(number)}`;
     // `Key:` with nothing after it is an empty value.
     const colon = line.endsWith(":") ? line.length - 1 : line.indexOf(": ");
     const key = colon === -1 ? line : line.slice(0, colon);
-    if (colon === -1) throw new ReadError(`${at}: expected "Key: value"`);
+    if (colon === -1) throw new ReadError('expected "Key: value"', number);
     if (key === "Labels") {
       legacy.push({ code: "labels-line", line: number, message: "Labels line dropped" });
       continue;
     }
-    if (!includes(KEYS, key)) throw new ReadError(`${at}: unknown key ${key}`);
-    if (header.has(key)) throw new ReadError(`${at}: duplicate key ${key}`);
+    if (!includes(KEYS, key)) throw new ReadError(`unknown key ${key}`, number, "unknown-key");
+    if (header.has(key)) throw new ReadError(`duplicate key ${key}`, number);
     const position = KEYS.indexOf(key);
     if (latest !== undefined && position < latest.position) {
       legacy.push({
@@ -291,7 +340,7 @@ function headerBlock(lines: readonly string[], text: string, legacy: Legacy[]): 
   const gap = lines[1]?.trim() === "";
   const headerStart = gap ? 2 : 1;
   if (gap && lines[headerStart]?.trim() === "") {
-    throw new ReadError(`line ${String(headerStart + 1)}: expected the header after "# <title>"`);
+    throw new ReadError('expected the header after "# <title>"', headerStart + 1);
   }
   const end = lines.findIndex((line, index) => index >= headerStart && line.trim() === "");
   const headerEnd = end === -1 ? lines.length : end;
@@ -319,10 +368,10 @@ function boldBlock(lines: readonly string[], text: string, legacy: Legacy[]): Bl
     if ((key !== "Status" && key !== "Blocked by") || raw.has(key)) continue;
     const at = index + 1;
     if (index > 0 && lines[index - 1]?.trim() !== "") {
-      throw new ReadError(`line ${String(at)}: **${key}:** is not its own paragraph`);
+      throw new ReadError(`**${key}:** is not its own paragraph`, at);
     }
     if ((lines[index + 1] ?? "").trim() !== "") {
-      throw new ReadError(`line ${String(at)}: **${key}:** paragraph spans lines`);
+      throw new ReadError(`**${key}:** paragraph spans lines`, at);
     }
     raw.set(key, { value: (value ?? "").trim(), line: at });
     drop.add(index);
@@ -347,7 +396,7 @@ function parse(number: number, file: string, text: string): Ticket {
   const legacy: Legacy[] = [];
   const h1 = lines[0] ?? "";
   if (!h1.startsWith("# ") || h1.slice(2).trim() === "") {
-    throw new ReadError('line 1: expected "# <title>"');
+    throw new ReadError('expected "# <title>"', 1);
   }
   let title = h1.slice(2).trim();
   const numbered = /^\d+(?:: | — |\. )(.*)$/.exec(title)?.[1]?.trim();
@@ -430,7 +479,10 @@ export function readTicket(number: number, file: string, text: string): TicketFi
   try {
     return parse(number, file, text);
   } catch (error) {
-    if (error instanceof ReadError) return { parsed: false, number, file, reason: error.message };
+    if (error instanceof ReadError) {
+      const reason = { code: error.code, line: error.line, text: error.message };
+      return { parsed: false, number, file, reason };
+    }
     throw error;
   }
 }
@@ -455,7 +507,12 @@ export function readEffort(effort: string): TicketFile[] {
   return tickets
     .map((t): TicketFile =>
       (counts.get(t.number) ?? 0) > 1
-        ? { parsed: false, number: t.number, file: t.file, reason: "duplicate ticket number" }
+        ? {
+            parsed: false,
+            number: t.number,
+            file: t.file,
+            reason: { code: "duplicate-number", line: null, text: "duplicate ticket number" },
+          }
         : t,
     )
     .sort((a, b) => a.number - b.number || a.file.localeCompare(b.file));

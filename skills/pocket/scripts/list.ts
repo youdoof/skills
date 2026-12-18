@@ -4,16 +4,10 @@ import { currentEffort, effortName, enclosingEffort, type Env } from "./effort.t
 import { trackerRoot } from "./root.ts";
 import { summarize, summaryLines } from "./summary.ts";
 import { usageError } from "./errors.ts";
-import {
-  STATES,
-  claimAge,
-  ticketNumber,
-  ticketStates,
-  type State,
-  type TicketState,
-} from "./graph.ts";
+import { STATES, claimAge, ticketStates, type State, type TicketState } from "./graph.ts";
+import { ticketNumber } from "./output.ts";
 import { claimJson } from "./holder.ts";
-import { CLOSING_REASONS, readEffort } from "./ticket.ts";
+import { CLOSING_REASONS, readEffort, readWarnings } from "./ticket.ts";
 
 const USAGE = `usage: pocket list [effort] [--open] [--state a,b] [--json]
 
@@ -26,7 +20,8 @@ or needs-info), unparseable, or the closing reason. KIND is the Type or Role
 Open blockers are marked, as in *11*. The effort is the one holding the cwd,
 or the given effort (the same as -e: a path from the cwd, then a name under
 the tracker root). On a tty, titles are cut to the terminal width; piped
-output is never cut.
+output is never cut. Unparseable files and legacy shapes give one warning
+each on stderr; pocket check --fix rewrites the legacy ones.
 
 Outside every effort, a bare list prints one line per effort under the
 tracker root instead: open, frontier and claimed counts and whether it has a
@@ -149,9 +144,7 @@ export const listCommand: Command = {
     const effort = currentEffort(options.cwd, named, "list", options.env);
     const tickets = readEffort(effort);
     const states = ticketStates(tickets).filter((s) => keep(s.state));
-    const warnings = tickets.flatMap((t) =>
-      t.parsed ? [] : [`${t.file}: unparseable: ${t.reason}`],
-    );
+    const warnings = readWarnings(tickets);
     const text =
       table(
         states.map((s) => row(s, options.now)),
