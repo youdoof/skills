@@ -119,3 +119,38 @@ void test("a stale lock is recovered and the claim lands", async (t) => {
   assert.match(result.stdout, /^claimed 01 \(.+ \[bot-7\]\)\n$/);
   assert.equal(existsSync(join(root, LOCK_FILE)), false);
 });
+
+void test("two concurrent resolves on different tickets both land their map line", async (t) => {
+  const root = tree(t, {
+    "map.md": "# Garden\n\n## Decisions so far\n\n## Out of scope\n",
+    "issues/01-soil.md": ticket({ title: "Which soil?", type: "grilling" }),
+    "issues/02-seeds.md": ticket({ title: "Which seeds?", type: "research" }),
+  });
+  const preload = slowReads();
+  const answers = { "01": "loam", "02": "heirloom" };
+  const results = await Promise.all(
+    Object.entries(answers).map(([n, gist]) => {
+      const answer = join(root, `answer-${n}.txt`);
+      writeFileSync(answer, `${gist}.\n`);
+      return spawnEntry(
+        ["-e", root, "resolve", n, "--gist", gist, "--answer-file", answer, "--as", `racer-${n}`],
+        preload,
+      );
+    }),
+  );
+  for (const [index, result] of results.entries()) {
+    const n = index === 0 ? "01" : "02";
+    assert.deepEqual(result, { stdout: `resolved ${n}; map: +1 decision\n`, stderr: "", code: 0 });
+  }
+  const map = readFileSync(join(root, "map.md"), "utf8");
+  const lines = map
+    .split("\n")
+    .filter((line) => line.startsWith("- "))
+    .sort();
+  assert.deepEqual(lines, [
+    "- [Which seeds?](issues/02-seeds.md): heirloom",
+    "- [Which soil?](issues/01-soil.md): loam",
+  ]);
+  assert.match(map, /^# Garden\n\n## Decisions so far\n\n- .+\n- .+\n\n## Out of scope\n$/);
+  assert.equal(existsSync(join(root, LOCK_FILE)), false);
+});
