@@ -57,3 +57,39 @@ export function invalidMap(map: string): string | undefined {
   }
   return undefined;
 }
+
+/**
+ * `map` without the one index line under `## <section>` that `matches`,
+ * undoing `appendIndexLine`: when the line sat between blank lines, one of
+ * them goes too. Everything else is kept verbatim. Returns the new text and
+ * the removed line, or why not when the
+ * heading is missing or repeated, or not exactly one line matches.
+ */
+export function removeIndexLine(
+  map: string,
+  section: MapSection,
+  matches: (line: string) => boolean,
+): { text: string; line: string } | { why: string } {
+  const lines = map.split("\n");
+  const found = headings(lines, section);
+  const [at] = found;
+  if (at === undefined) return { why: `no "## ${section}" heading` };
+  if (found.length > 1) return { why: `"## ${section}" appears ${String(found.length)} times` };
+  const next = lines.findIndex((text, index) => index > at && isSectionEnd(text));
+  const end = next === -1 ? lines.length : next;
+  const hits: number[] = [];
+  for (let index = at + 1; index < end; index++) {
+    if (matches(lines[index] ?? "")) hits.push(index);
+  }
+  const [hit] = hits;
+  if (hit === undefined) return { why: `no matching line under "## ${section}"` };
+  if (hits.length > 1) {
+    return { why: `${String(hits.length)} matching lines under "## ${section}"` };
+  }
+  const blank = (index: number): boolean => (lines[index] ?? "x").trim() === "";
+  const from = blank(hit - 1) && (hit + 1 === lines.length || blank(hit + 1)) ? hit - 1 : hit;
+  return {
+    text: [...lines.slice(0, from), ...lines.slice(hit + 1)].join("\n"),
+    line: lines[hit] ?? "",
+  };
+}

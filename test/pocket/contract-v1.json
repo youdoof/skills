@@ -80,6 +80,12 @@
       "mapLine": "string",
       "changed": "array"
     },
+    "reopen": {
+      "ticket": "number",
+      "was": "string",
+      "mapLine": "string",
+      "changed": "array"
+    },
     "check": {
       "findings": "array",
       "counts": "object"

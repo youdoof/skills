@@ -97,6 +97,18 @@ const invocations: Record<string, (t: TestContext) => Promise<string>> = {
       })
     ).stdout;
   },
+  reopen: async (t) => {
+    const root = tree(t, {
+      "map.md": "# Map\n\n## Out of scope\n\n- [One](issues/01-one.md): No.\n",
+      "issues/01-one.md": ticket({
+        title: "One",
+        type: "research",
+        status: "out-of-scope",
+        body: "## Answer\n\nNo.\n",
+      }),
+    });
+    return (await pocket(["reopen", "1", "--json"], { cwd: root })).stdout;
+  },
 };
 
 function listEffort(t: TestContext): string {
