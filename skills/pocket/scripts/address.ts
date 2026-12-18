@@ -1,5 +1,5 @@
 import { dirname, relative, resolve, sep } from "node:path";
-import { currentEffort } from "./effort.ts";
+import { currentEffort, type Env } from "./effort.ts";
 import { EXIT, PocketError } from "./errors.ts";
 import { FILENAME, readEffort, type TicketFile } from "./ticket.ts";
 
@@ -18,12 +18,13 @@ export function findTicket(
   cwd: string,
   effortFlag: string | undefined,
   verb: string,
+  env: Env = {},
 ): Found {
   const what = `${verb} ${ref}`;
   const refuse = (why: string, tryCommand = "pocket list"): PocketError =>
     new PocketError(what, why, tryCommand, EXIT.refused);
   if (/^\d+$/.test(ref)) {
-    const effort = currentEffort(cwd, effortFlag, verb);
+    const effort = currentEffort(cwd, effortFlag, verb, env);
     const tickets = readEffort(effort);
     const matches = tickets.filter((t) => t.number === Number(ref));
     const [first] = matches;
@@ -37,7 +38,12 @@ export function findTicket(
     return { effort, tickets, ticket: first };
   }
   const path = resolve(cwd, ref);
-  const effort = currentEffort(effortFlag === undefined ? dirname(path) : cwd, effortFlag, verb);
+  const effort = currentEffort(
+    effortFlag === undefined ? dirname(path) : cwd,
+    effortFlag,
+    verb,
+    env,
+  );
   const file = relative(effort, path).split(sep).join("/");
   const name = file.startsWith("issues/") ? file.slice("issues/".length) : "";
   if (name.includes("/") || !FILENAME.test(name)) {
