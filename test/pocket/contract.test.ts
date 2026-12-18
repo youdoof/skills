@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { commandNames } from "../../skills/pocket/scripts/run.ts";
+import { pocket } from "./harness.ts";
+
+/**
+ * contract-v1.json pins every `--json` key and its JSON type. Keys are only
+ * ever added while the envelope says `"pocket": 1`: a key that vanishes or
+ * changes type fails here, and a new key fails until it is added to the file.
+ */
+type Shape = Record<string, string>;
+interface Contract {
+  envelope: Shape;
+  error: Shape;
+  errorDetail: Shape;
+  commands: Record<string, Shape>;
+}
+
+const contract = JSON.parse(
+  readFileSync(new URL("contract-v1.json", import.meta.url), "utf8"),
+) as Contract;
+
+/** One `--json` invocation per command that succeeds in a fresh setup. */
+const invocations: Record<string, () => Promise<string>> = {
+  help: async () => (await pocket(["help", "--json"])).stdout,
+};
+
+function jsonType(value: unknown): string {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value;
+}
+
+function shapeOf(envelope: Record<string, unknown>): Shape {
+  return Object.fromEntries(Object.entries(envelope).map(([key, value]) => [key, jsonType(value)]));
+}
+
+void test("every command is pinned in contract-v1.json and has a contract invocation", () => {
+  assert.deepEqual(Object.keys(contract.commands).sort(), [...commandNames()].sort());
+  assert.deepEqual(Object.keys(invocations).sort(), [...commandNames()].sort());
+});
+
+for (const [name, invoke] of Object.entries(invocations)) {
+  void test(`${name} --json matches contract-v1.json`, async () => {
+    const envelope = JSON.parse(await invoke()) as Record<string, unknown>;
+    assert.deepEqual(shapeOf(envelope), { ...contract.envelope, ...contract.commands[name] });
+    assert.equal(envelope["command"], name);
+    assert.equal(envelope["ok"], true);
+  });
+}
+
+void test("an error --json envelope matches contract-v1.json", async () => {
+  const envelope = JSON.parse((await pocket(["frobnicate", "--json"])).stdout) as Record<
+    string,
+    unknown
+  >;
+  assert.deepEqual(shapeOf(envelope), { ...contract.envelope, ...contract.error });
+  assert.deepEqual(shapeOf(envelope["error"] as Record<string, unknown>), contract.errorDetail);
+});

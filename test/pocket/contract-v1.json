@@ -1,0 +1,22 @@
+{
+  "envelope": {
+    "pocket": "number",
+    "command": "string",
+    "ok": "boolean",
+    "warnings": "array"
+  },
+  "error": {
+    "error": "object"
+  },
+  "errorDetail": {
+    "what": "string",
+    "why": "string",
+    "try": "string",
+    "exit": "number"
+  },
+  "commands": {
+    "help": {
+      "text": "string"
+    }
+  }
+}

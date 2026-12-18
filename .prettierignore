@@ -1,0 +1,3 @@
+# Prose stays hand-formatted; Prettier owns code and config.
+*.md
+package-lock.json

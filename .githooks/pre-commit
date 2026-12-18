@@ -1,11 +1,21 @@
 #!/bin/bash
-# pre-commit for the skills repo: the repo gate, plus the global
+# pre-commit for the skills repo: the repo gate, npm run verify, plus the global
 # public-surface guard when installed (see ~/Documents/AGENTS.md).
 set -u
 HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 status=0
 
 "$HOOK_DIR/scripts/check.sh" || status=1
+
+# npm run verify (strict tsc, eslint, prettier check, node --test) in the
+# worktree being committed, which may not be the one holding this hook.
+ROOT="$(git rev-parse --show-toplevel)"
+if [ -d "$ROOT/node_modules" ]; then
+    (cd "$ROOT" && npm run --silent verify) || status=1
+else
+    echo "pre-commit: node_modules missing; run: npm install" >&2
+    status=1
+fi
 
 GUARD="$HOME/Documents/pcm-lang-guard/check-public.sh"
 if [ -x "$GUARD" ]; then

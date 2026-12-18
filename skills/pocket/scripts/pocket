@@ -1,0 +1,15 @@
+#!/usr/bin/env node
+// pocket entry point. Plain JS on purpose: it must parse on any Node so it
+// can refuse old versions clearly, then hand over to the TypeScript main
+// module, which Node >= 22.18 runs by stripping types.
+var found = process.versions.node;
+var parts = found.split(".");
+var major = Number(parts[0]);
+var minor = Number(parts[1]);
+if (major < 22 || (major === 22 && minor < 18)) {
+  process.stderr.write("pocket needs Node >= 22.18 (found " + found + ")\n");
+  process.exit(1);
+}
+import("./main.ts").then(function (main) {
+  return main.main();
+});
