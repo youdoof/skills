@@ -258,3 +258,23 @@ void test("claim --take-over --json reports the displaced claim; an ordinary cla
   ) as Record<string, unknown>;
   assert.equal(plain["displaced"], null);
 });
+
+void test("claiming a blocked or needs-triage ticket succeeds with a warning", async (t) => {
+  const root = tree(t, {
+    "issues/01-base.md": ticket({ title: "Base" }),
+    "issues/02-blocked.md": ticket({ title: "Blocked", blockedBy: "01, 09" }),
+    "issues/03-vague.md": ticket({ title: "Vague", role: "needs-triage" }),
+  });
+  const blocked = await pocket(["claim", "2", "--as", "bot-7"], { cwd: root });
+  assert.deepEqual(blocked, {
+    stdout: "claimed 02 (- [bot-7])\n",
+    stderr: "warning: 02 is blocked (waits on 01, 09); claimed past the frontier\n",
+    code: 0,
+  });
+  const triage = await pocket(["claim", "3", "--as", "bot-7"], { cwd: root });
+  assert.deepEqual(triage, {
+    stdout: "claimed 03 (- [bot-7])\n",
+    stderr: "warning: 03 is needs-triage; claimed past the frontier\n",
+    code: 0,
+  });
+});

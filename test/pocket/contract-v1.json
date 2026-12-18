@@ -43,6 +43,12 @@
       "refreshed": "boolean",
       "displaced": "null",
       "changed": "array"
+    },
+    "release": {
+      "ticket": "number",
+      "released": "object",
+      "tookOver": "boolean",
+      "changed": "array"
     }
   },
   "listTicket": {

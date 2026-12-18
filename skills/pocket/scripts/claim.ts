@@ -1,7 +1,7 @@
 import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
 import { EXIT, PocketError } from "./errors.ts";
-import { age, ticketNumber } from "./graph.ts";
+import { age, derive, ticketNumber } from "./graph.ts";
 import { claimJson, claimedByOther, holds, resolveHolder } from "./holder.ts";
 import { writeEffort } from "./store.ts";
 import type { Ticket, TicketFile } from "./ticket.ts";
@@ -20,7 +20,7 @@ Claims never expire: after /clear your old claim is another Holder's too.
 `;
 
 /** The ticket at `file` in a snapshot read under the lock. */
-function target(tickets: readonly TicketFile[], file: string, what: string): Ticket {
+export function lockedTicket(tickets: readonly TicketFile[], file: string, what: string): Ticket {
   const found = tickets.find((t) => t.file === file);
   if (found === undefined) {
     throw new PocketError(what, `${file} vanished`, "pocket list", EXIT.refused);
@@ -36,6 +36,19 @@ function target(tickets: readonly TicketFile[], file: string, what: string): Tic
   return found;
 }
 
+/** Why claiming `ticket` takes it past the frontier, if it does. */
+function pastFrontier(ticket: Ticket, tickets: readonly TicketFile[]): string | undefined {
+  const label = ticketNumber(ticket.number);
+  const { state, openBlockers } = derive({ ...ticket, claim: undefined }, tickets);
+  if (state === "blocked") {
+    const waits = openBlockers.map(ticketNumber).join(", ");
+    return `${label} is blocked (waits on ${waits}); claimed past the frontier`;
+  }
+  if (state === "triage")
+    return `${label} is ${ticket.role ?? "triage"}; claimed past the frontier`;
+  return undefined;
+}
+
 export const claimCommand: Command = {
   name: "claim",
   usage: USAGE,
@@ -49,7 +62,7 @@ export const claimCommand: Command = {
     const label = ticketNumber(found.ticket.number);
     const now = new Date(Math.floor(options.now.getTime() / 60_000) * 60_000);
     const { changed, result } = await writeEffort(found.effort, what, ({ tickets }) => {
-      const ticket = target(tickets, found.ticket.file, what);
+      const ticket = lockedTicket(tickets, found.ticket.file, what);
       if (ticket.status !== "open") {
         throw new PocketError(
           what,
@@ -71,10 +84,10 @@ export const claimCommand: Command = {
             action: "claimed",
           },
         ],
-        result: { refreshed, displaced },
+        result: { refreshed, displaced, warning: pastFrontier(ticket, tickets) },
       };
     });
-    const { refreshed, displaced } = result;
+    const { refreshed, displaced, warning } = result;
     let receipt = `${holder.human} [${holder.session}]`;
     if (refreshed) receipt += ", refreshed";
     if (displaced !== undefined) {
@@ -82,7 +95,7 @@ export const claimCommand: Command = {
     }
     return {
       text: `claimed ${label} (${receipt})\n`,
-      warnings: [],
+      warnings: warning === undefined ? [] : [warning],
       data: {
         ticket: found.ticket.number,
         holder,

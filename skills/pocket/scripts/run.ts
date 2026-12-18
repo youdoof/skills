@@ -6,6 +6,7 @@ import { frontierCommand } from "./frontier.ts";
 import { helpCommand } from "./help.ts";
 import { listCommand } from "./list.ts";
 import { renderError, renderSuccess } from "./output.ts";
+import { releaseCommand } from "./release.ts";
 import { showCommand } from "./show.ts";
 
 export interface RunOptions {
@@ -41,6 +42,7 @@ for (const command of [
   showCommand,
   listCommand,
   claimCommand,
+  releaseCommand,
 ]) {
   commands.set(command.name, command);
 }
