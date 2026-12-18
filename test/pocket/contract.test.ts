@@ -86,6 +86,17 @@ const invocations: Record<string, (t: TestContext) => Promise<string>> = {
       })
     ).stdout;
   },
+  close: async (t) => {
+    const root = tree(t, {
+      "map.md": "# Map\n\n## Out of scope\n",
+      "issues/01-one.md": ticket({ title: "One", type: "research" }),
+    });
+    return (
+      await pocket(["close", "1", "out-of-scope", "-m", "No.", "--json", "--as", "bot-7"], {
+        cwd: root,
+      })
+    ).stdout;
+  },
 };
 
 function listEffort(t: TestContext): string {

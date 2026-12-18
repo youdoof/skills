@@ -72,6 +72,14 @@
       "decision": "string",
       "changed": "array"
     },
+    "close": {
+      "ticket": "number",
+      "holder": "object",
+      "reason": "string",
+      "target": "null",
+      "mapLine": "string",
+      "changed": "array"
+    },
     "check": {
       "findings": "array",
       "counts": "object"
