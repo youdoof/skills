@@ -42,6 +42,10 @@
       "holder": "object",
       "refreshed": "boolean",
       "changed": "array"
+    },
+    "check": {
+      "findings": "array",
+      "counts": "object"
     }
   },
   "listTicket": {
@@ -52,5 +56,15 @@
     "kind": "string",
     "blockedBy": "array",
     "openBlockers": "array"
+  },
+  "checkFinding": {
+    "severity": "string",
+    "code": "string",
+    "effort": "string",
+    "ticket": "number",
+    "file": "string",
+    "line": "number",
+    "message": "string",
+    "fixable": "boolean"
   }
 }

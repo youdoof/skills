@@ -11,17 +11,18 @@ function warningLines(warnings: readonly string[]): string {
 
 export function renderSuccess(command: string, result: CommandResult, json: boolean): RunResult {
   const stderr = warningLines(result.warnings);
+  const code = result.exitCode ?? 0;
   if (!json) {
-    return { stdout: result.text, stderr, code: 0 };
+    return { stdout: result.text, stderr, code };
   }
   const envelope = {
     pocket: ENVELOPE_VERSION,
     command,
-    ok: true,
+    ok: code === 0,
     warnings: result.warnings,
     ...result.data,
   };
-  return { stdout: `${JSON.stringify(envelope)}\n`, stderr, code: 0 };
+  return { stdout: `${JSON.stringify(envelope)}\n`, stderr, code };
 }
 
 export function renderError(

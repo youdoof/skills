@@ -19,6 +19,8 @@ interface Contract {
   commands: Record<string, Shape>;
   /** One element of `list --json` `tickets`, as a parsed ticket with a kind. */
   listTicket: Shape;
+  /** One element of `check --json` `findings`, for a finding with a ticket and a line. */
+  checkFinding: Shape;
 }
 
 const contract = JSON.parse(
@@ -46,6 +48,7 @@ const invocations: Record<string, (t: TestContext) => Promise<string>> = {
     const root = tree(t, { "issues/01-one.md": ticket({ title: "One" }) });
     return (await pocket(["claim", "1", "--json", "--as", "bot-7"], { cwd: root })).stdout;
   },
+  check: async (t) => (await pocket(["check", "--json"], { cwd: listEffort(t) })).stdout,
 };
 
 function listEffort(t: TestContext): string {
@@ -92,4 +95,12 @@ void test("a list --json ticket matches contract-v1.json", async (t) => {
     tickets: Record<string, unknown>[];
   };
   assert.deepEqual(envelope.tickets.map(shapeOf), [contract.listTicket]);
+});
+
+void test("a check --json finding matches contract-v1.json", async (t) => {
+  const root = tree(t, { "issues/01-one.md": ticket({ title: "One", blockedBy: "09" }) });
+  const envelope = JSON.parse((await pocket(["check", "--json"], { cwd: root })).stdout) as {
+    findings: Record<string, unknown>[];
+  };
+  assert.deepEqual(envelope.findings.map(shapeOf), [contract.checkFinding]);
 });
