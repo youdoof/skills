@@ -66,7 +66,7 @@ export const commentCommand: Command = {
         `pocket comment ${ref} -m "<text without # headings>"`,
       );
     }
-    const found = findTicket(ref, options.cwd, global.effort, "comment");
+    const found = findTicket(ref, options.cwd, global.effort, "comment", options.env);
     const label = ticketNumber(found.ticket.number);
     const stamp = claimStamp(options.now);
     const entry = `### ${holder.human} [${holder.session}] ${stamp}\n\n${body}\n`;
