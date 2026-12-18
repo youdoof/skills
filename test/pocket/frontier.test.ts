@@ -44,7 +44,8 @@ void test("outside any effort, frontier is refused and names -e", async (t) => {
   assert.deepEqual(result, {
     stdout: "",
     stderr:
-      "pocket: frontier: no effort holds the current directory\ntry: pocket -e <effort> frontier\n",
+      "pocket: frontier: no effort holds the current directory, and no tracker root was found\n" +
+      "try: pocket -e <path> frontier\n",
     code: 1,
   });
 });
@@ -154,7 +155,11 @@ void test("the strict reader leaves anything outside the canonical grammar unpar
       "# T\nStatus: open\nBlocked by: none\nCreated: 18/12/2026\n",
       "Created: bad date 18/12/2026",
     ],
-    ["bold dialect", "# T\n\n**Status:** open\n**Blocked by:** none\n", "missing Status"],
+    [
+      "bold dialect",
+      "# T\n\n**Status:** open\n**Blocked by:** none\n",
+      'line 3: expected "Key: value"',
+    ],
   ];
   for (const [name, text, reason] of cases) {
     const root = tree(t, {
@@ -299,7 +304,9 @@ void test("-e names the effort by a cwd-relative path", async (t) => {
   assert.equal((await pocket(["-e", "../garden", "frontier"], { cwd })).stdout, "01  -  Dig\n");
   assert.deepEqual(await pocket(["frontier", "-e", "."], { cwd }), {
     stdout: "",
-    stderr: "pocket: frontier: not an effort: .\ntry: pocket -e <effort> frontier\n",
+    stderr:
+      "pocket: frontier: not an effort: ., and no tracker root was found\n" +
+      "try: pocket -e <path> frontier\n",
     code: 1,
   });
 });

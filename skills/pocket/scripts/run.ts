@@ -2,11 +2,14 @@ import { parseArgs, type FlagSpec } from "./args.ts";
 import type { Command, GlobalFlags } from "./command.ts";
 import { checkCommand } from "./check.ts";
 import { claimCommand } from "./claim.ts";
+import { commentCommand } from "./comment.ts";
 import { PocketError, usageError } from "./errors.ts";
 import { frontierCommand } from "./frontier.ts";
 import { helpCommand } from "./help.ts";
 import { listCommand } from "./list.ts";
+import { newCommand } from "./new.ts";
 import { renderError, renderSuccess } from "./output.ts";
+import { setCommand } from "./set.ts";
 import { showCommand } from "./show.ts";
 
 export interface RunOptions {
@@ -43,6 +46,9 @@ for (const command of [
   listCommand,
   claimCommand,
   checkCommand,
+  commentCommand,
+  newCommand,
+  setCommand,
 ]) {
   commands.set(command.name, command);
 }

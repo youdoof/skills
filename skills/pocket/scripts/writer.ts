@@ -16,7 +16,9 @@ export function formatClaim(claim: Claim): string {
 
 /**
  * Parsed ticket → canonical text: the reader's inverse. Header keys in fixed
- * order, `Blocked by` ascending and deduplicated, the body untouched.
+ * order, `Blocked by` ascending and deduplicated, the body untouched. The
+ * header goes one blank line under the title, or directly under it when
+ * `headerGap` is false, so a write keeps the shape it found.
  */
 export function writeTicket(t: Ticket): string {
   const blockers = [...new Set(t.blockedBy)].sort((a, b) => a - b);
@@ -31,7 +33,7 @@ export function writeTicket(t: Ticket): string {
     ["Created", t.created],
     ["Closed", t.closed],
   ];
-  const lines = [`# ${t.title}`];
+  const lines = t.headerGap === false ? [`# ${t.title}`] : [`# ${t.title}`, ""];
   for (const [key, value] of header) {
     if (value !== undefined) lines.push(`${key}: ${value}`);
   }

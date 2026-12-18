@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join, normalize, relative } from "node:path";
+import { join, normalize, relative, sep } from "node:path";
 import type { Command } from "./command.ts";
-import { currentEffort } from "./effort.ts";
+import { currentEffort, effortName } from "./effort.ts";
 import { EXIT } from "./errors.ts";
 import { claimedBy, ticketNumber } from "./graph.ts";
 import { FILENAME, KEYS, readEffort, type Ticket, type TicketFile } from "./ticket.ts";
@@ -39,7 +39,7 @@ export type Code = keyof typeof FINDINGS;
 export interface Finding {
   severity: Severity;
   code: Code;
-  /** The effort as given, or its path relative to the cwd (`.` for the cwd). */
+  /** The effort's name: its path under the tracker root, or its full path outside it. */
   effort: string;
   ticket: number | null;
   /** Path relative to the effort. */
@@ -50,7 +50,7 @@ export interface Finding {
   fixable: boolean;
 }
 
-/** A finding before the effort label and registry fields are filled in. */
+/** A finding before the effort name and registry fields are filled in. */
 interface Raw {
   code: Code;
   ticket: number | null;
@@ -409,7 +409,7 @@ function checkMap(dir: string, tickets: readonly TicketFile[]): Raw[] {
 }
 
 /** Every finding for one effort directory, in file then line order. */
-export function checkEffort(dir: string, label: string, now: Date): Finding[] {
+export function checkEffort(dir: string, name: string, now: Date): Finding[] {
   const tickets = readEffort(dir);
   const texts = new Map(tickets.map((t) => [t.file, readFileSync(join(dir, t.file), "utf8")]));
   const raw = [...checkGraph(tickets, texts)];
@@ -423,7 +423,7 @@ export function checkEffort(dir: string, label: string, now: Date): Finding[] {
     .map(({ code, ticket, file, line, message }) => ({
       severity: FINDINGS[code].severity,
       code,
-      effort: label,
+      effort: name,
       ticket,
       file,
       line,
@@ -442,8 +442,9 @@ function plural(count: number, word: string): string {
   return `${String(count)} ${word}${count === 1 ? "" : "s"}`;
 }
 
-function location(f: Finding): string {
-  const file = f.effort === "." ? f.file : `${f.effort}/${f.file}`;
+/** A finding's place for text output: its file from the cwd, and line. */
+function location(cwd: string, dir: string, f: Finding): string {
+  const file = relative(cwd, join(dir, f.file)).split(sep).join("/");
   return f.line === null ? file : `${file}:${String(f.line)}`;
 }
 
@@ -454,13 +455,17 @@ export const checkCommand: Command = {
   positionals: { min: 0, max: Number.POSITIVE_INFINITY },
   run: ({ options, global, positionals }) => {
     const given = positionals.length > 0 ? positionals : [global.effort];
+    const lines: string[] = [];
     const findings = given.flatMap((arg) => {
-      const dir = currentEffort(options.cwd, arg, "check");
-      return checkEffort(dir, arg ?? (relative(options.cwd, dir) || "."), options.now);
+      const dir = currentEffort(options.cwd, arg, "check", options.env);
+      const found = checkEffort(dir, effortName(dir, options.cwd, options.env), options.now);
+      for (const f of found) {
+        lines.push(`${location(options.cwd, dir, f)}: ${f.severity} ${f.code}: ${f.message}\n`);
+      }
+      return found;
     });
     const errors = findings.filter((f) => f.severity === "error").length;
     const warnings = findings.length - errors;
-    const lines = findings.map((f) => `${location(f)}: ${f.severity} ${f.code}: ${f.message}\n`);
     const summary =
       findings.length === 0
         ? "check: no findings\n"

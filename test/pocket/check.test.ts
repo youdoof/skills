@@ -20,7 +20,7 @@ void test("an unknown blocker is an error: one line per finding, then counts, ex
   const result = await pocket(["check"], { cwd: root });
   assert.deepEqual(result, {
     stdout:
-      "issues/01-base.md:3: error unknown-blocker: blocked by 09, which is not a ticket here\n" +
+      "issues/01-base.md:4: error unknown-blocker: blocked by 09, which is not a ticket here\n" +
       "check: 1 error, 0 warnings\n",
     stderr: "",
     code: 1,
@@ -82,11 +82,11 @@ function map({ decisions = "" }: { decisions?: string }): string {
   ].join("\n");
 }
 
-void test("check takes several efforts and labels each finding with its effort", async (t) => {
+void test("check takes several efforts by name and labels each finding with its effort", async (t) => {
   const root = tree(t, {
-    "plans/a/issues/01-one.md": ticket({ title: "One" }),
-    "plans/b/issues/01-one.md": ticket({ title: "One", blockedBy: "04" }),
-    "plans/b/map.md": "# Map: b\n",
+    ".scratch/plans/a/issues/01-one.md": ticket({ title: "One" }),
+    ".scratch/plans/b/issues/01-one.md": ticket({ title: "One", blockedBy: "04" }),
+    ".scratch/plans/b/map.md": "# Map: b\n",
   });
   const result = await pocket(["check", "plans/a", "plans/b", "--json"], { cwd: root });
   const envelope = JSON.parse(result.stdout) as { findings: Finding[]; counts: unknown };
@@ -104,7 +104,7 @@ void test("check takes several efforts and labels each finding with its effort",
   const text = await pocket(["check", "plans/a", "plans/b"], { cwd: root });
   assert.equal(
     text.stdout.split("\n")[0],
-    "plans/b/issues/01-one.md:3: error unknown-blocker: blocked by 04, which is not a ticket here",
+    ".scratch/plans/b/issues/01-one.md:4: error unknown-blocker: blocked by 04, which is not a ticket here",
   );
 });
 
@@ -113,7 +113,9 @@ void test("check on a path that is not an effort is refused", async (t) => {
   const result = await pocket(["check", "notes"], { cwd: root });
   assert.deepEqual(result, {
     stdout: "",
-    stderr: "pocket: check: not an effort: notes\ntry: pocket -e <effort> check\n",
+    stderr:
+      "pocket: check: not an effort: notes, and no tracker root was found\n" +
+      "try: pocket -e <path> check\n",
     code: 1,
   });
 });
@@ -148,7 +150,7 @@ const cases: Case[] = [
         severity: "error",
         ticket: 3,
         file: "issues/03-roof.md",
-        line: 3,
+        line: 4,
         message: "blocked by 02, which is not a ticket here",
         fixable: false,
       },
@@ -156,7 +158,7 @@ const cases: Case[] = [
         severity: "error",
         ticket: 3,
         file: "issues/03-roof.md",
-        line: 3,
+        line: 4,
         message: "blocked by 07, which is not a ticket here",
         fixable: false,
       },
@@ -173,7 +175,7 @@ const cases: Case[] = [
         severity: "error",
         ticket: 4,
         file: "issues/04-loop.md",
-        line: 4,
+        line: 5,
         message: "blocks itself",
         fixable: false,
       },
@@ -193,7 +195,7 @@ const cases: Case[] = [
         severity: "error",
         ticket: 2,
         file: "issues/02-b.md",
-        line: 3,
+        line: 4,
         message: "blocker cycle: 02 → 05 → 03 → 02",
         fixable: false,
       },
@@ -241,7 +243,7 @@ const cases: Case[] = [
         severity: "error",
         ticket: 7,
         file: "issues/07-gate.md",
-        line: 2,
+        line: 3,
         message: "Role ready-for-agent on a closed ticket",
         fixable: false,
       },
@@ -263,7 +265,7 @@ const cases: Case[] = [
         severity: "error",
         ticket: 8,
         file: "issues/08-path.md",
-        line: 4,
+        line: 5,
         message: "Claim on a closed ticket (Pat Doe [a1b2c3d4])",
         fixable: false,
       },
@@ -364,7 +366,7 @@ const cases: Case[] = [
         severity: "warning",
         ticket: 15,
         file: "issues/15-old.md",
-        line: 4,
+        line: 5,
         message: "claimed by Pat Doe [a1b2c3d4] 8d ago",
         fixable: false,
       },
@@ -398,7 +400,7 @@ const cases: Case[] = [
         severity: "error",
         ticket: 18,
         file: "issues/18-open.md",
-        line: 5,
+        line: 6,
         message: "Closed on an open ticket",
         fixable: false,
       },
@@ -432,7 +434,7 @@ const cases: Case[] = [
         severity: "error",
         ticket: 21,
         file: "issues/21-here.md",
-        line: 3,
+        line: 4,
         message: "Moved to on a ticket that is open",
         fixable: false,
       },
@@ -451,7 +453,7 @@ const cases: Case[] = [
         severity: "warning",
         ticket: 4,
         file: "issues/04-d.md",
-        line: 3,
+        line: 4,
         message: "Blocked by should read 01, 03",
         fixable: false,
       },
@@ -567,7 +569,7 @@ for (const { code, name, files, expect } of cases) {
     assert.equal(envelope.ok, !errors);
     assert.deepEqual(
       envelope.findings.filter((f) => f.code === code),
-      expect.map((e) => ({ ...e, code, effort: "." })),
+      expect.map((e) => ({ ...e, code, effort: root })),
     );
   });
 }

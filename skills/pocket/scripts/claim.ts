@@ -15,7 +15,7 @@ Mark ticket <N> as yours before you start it. The Holder is git user.name
 `;
 
 /** The ticket at `file` in a snapshot read under the lock. */
-function target(tickets: readonly TicketFile[], file: string, what: string): Ticket {
+export function target(tickets: readonly TicketFile[], file: string, what: string): Ticket {
   const found = tickets.find((t) => t.file === file);
   if (found === undefined) {
     throw new PocketError(what, `${file} vanished`, "pocket list", EXIT.refused);
@@ -40,7 +40,7 @@ export const claimCommand: Command = {
     const ref = positionals[0] ?? "";
     const what = `claim ${ref}`;
     const holder = resolveHolder(global, options, "claim", `pocket claim ${ref}`);
-    const found = findTicket(ref, options.cwd, global.effort, "claim");
+    const found = findTicket(ref, options.cwd, global.effort, "claim", options.env);
     const label = ticketNumber(found.ticket.number);
     const now = new Date(Math.floor(options.now.getTime() / 60_000) * 60_000);
     const { changed, result } = await writeEffort(found.effort, what, ({ tickets }) => {

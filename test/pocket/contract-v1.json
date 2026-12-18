@@ -34,6 +34,7 @@
       "text": "string"
     },
     "list": {
+      "effort": "string",
       "tickets": "array",
       "counts": "object"
     },
@@ -41,6 +42,21 @@
       "ticket": "number",
       "holder": "object",
       "refreshed": "boolean",
+      "changed": "array"
+    },
+    "new": {
+      "ticket": "number",
+      "file": "string",
+      "changed": "array"
+    },
+    "set": {
+      "ticket": "number",
+      "updated": "array",
+      "changed": "array"
+    },
+    "comment": {
+      "ticket": "number",
+      "holder": "object",
       "changed": "array"
     },
     "check": {
@@ -56,6 +72,22 @@
     "kind": "string",
     "blockedBy": "array",
     "openBlockers": "array"
+  },
+  "listSummary": {
+    "root": "string",
+    "efforts": "array"
+  },
+  "effortSummary": {
+    "name": "string",
+    "open": "number",
+    "frontier": "number",
+    "claimed": "number",
+    "map": "boolean",
+    "spec": "boolean"
+  },
+  "errorEfforts": {
+    "root": "string",
+    "efforts": "array"
   },
   "checkFinding": {
     "severity": "string",
