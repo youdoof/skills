@@ -475,7 +475,7 @@ const cases: Case[] = [
     },
     expect: [
       {
-        severity: "warning",
+        severity: "error",
         ticket: 9,
         file: "map.md",
         line: 14,
