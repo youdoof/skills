@@ -152,3 +152,21 @@ void test("show --json carries the derived fields and the raw text", async (t) =
     text: broken,
   });
 });
+
+void test("a closed ticket is held by nothing: list, show and show --json report no open blockers", async (t) => {
+  const root = tree(t, {
+    "issues/01-base.md": ticket({ title: "Base" }),
+    "issues/02-dropped.md": ticket({ title: "Dropped", status: "wontfix", blockedBy: "01" }),
+  });
+  const list = await pocket(["list"], { cwd: root });
+  assert.match(list.stdout, /^02 +wontfix +- +01 +Dropped$/m);
+  const listed = JSON.parse((await pocket(["list", "--json"], { cwd: root })).stdout) as {
+    tickets: { ticket: number; openBlockers: number[] }[];
+  };
+  assert.deepEqual(listed.tickets.find((x) => x.ticket === 2)?.openBlockers, []);
+  assert.equal((await pocket(["show", "2"], { cwd: root })).stdout.split("\n")[0], "02  wontfix");
+  const shown = JSON.parse((await pocket(["show", "2", "--json"], { cwd: root })).stdout) as {
+    openBlockers: number[];
+  };
+  assert.deepEqual(shown.openBlockers, []);
+});

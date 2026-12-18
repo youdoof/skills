@@ -157,7 +157,7 @@ export type State = (typeof STATES)[number];
 
 export interface Derived {
   state: State;
-  /** Blockers still open, unknown or unparseable, in number order. */
+  /** Blockers still open, unknown or unparseable, in number order; empty once closed. */
   openBlockers: number[];
 }
 
@@ -166,13 +166,14 @@ export interface TicketState extends Derived {
 }
 
 /**
- * The one state rule. For an open ticket a claim wins over open blockers, and
+ * The one state rule. A closed ticket is held by nothing, so it has no open
+ * blockers. For an open ticket a claim wins over open blockers, and
  * open blockers win over a triage Role.
  */
 function stateOf(t: TicketFile, byNumber: ReadonlyMap<number, TicketFile>): Derived {
   if (!t.parsed) return { state: "unparseable", openBlockers: [] };
+  if (t.status !== "open") return { state: t.status, openBlockers: [] };
   const openBlockers = openBlockersOf(t, byNumber);
-  if (t.status !== "open") return { state: t.status, openBlockers };
   if (t.claim !== undefined) return { state: "claimed", openBlockers };
   if (openBlockers.length > 0) return { state: "blocked", openBlockers };
   if (!TAKEABLE_ROLES.has(t.role)) return { state: "triage", openBlockers };

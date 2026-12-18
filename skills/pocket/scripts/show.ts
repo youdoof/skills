@@ -26,7 +26,7 @@ function statusLine(t: TicketFile, tickets: readonly TicketFile[], now: Date): s
   else if (state === "superseded") words = `superseded by ${ticketNumber(Number(t.supersededBy))}`;
   else if (state === "moved") words = `moved to ${t.movedTo ?? "?"}`;
   const columns = [ticketNumber(t.number), words];
-  if (openBlockers.length > 0 && t.parsed && t.status === "open") {
+  if (openBlockers.length > 0) {
     columns.push(`waits on ${openBlockers.map(ticketNumber).join(", ")}`);
   }
   return columns.join("  ");
