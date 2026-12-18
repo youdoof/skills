@@ -42,6 +42,13 @@
       "ticket": "number",
       "holder": "object",
       "refreshed": "boolean",
+      "displaced": "null",
+      "changed": "array"
+    },
+    "release": {
+      "ticket": "number",
+      "released": "object",
+      "tookOver": "boolean",
       "changed": "array"
     },
     "new": {
@@ -71,7 +78,8 @@
     "state": "string",
     "kind": "string",
     "blockedBy": "array",
-    "openBlockers": "array"
+    "openBlockers": "array",
+    "claim": "null"
   },
   "listSummary": {
     "root": "string",

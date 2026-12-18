@@ -4,7 +4,8 @@ import { currentEffort, effortName, enclosingEffort, type Env } from "./effort.t
 import { trackerRoot } from "./root.ts";
 import { summarize, summaryLines } from "./summary.ts";
 import { usageError } from "./errors.ts";
-import { STATES, ticketNumber, ticketStates, type State, type TicketState } from "./graph.ts";
+import { STATES, age, ticketNumber, ticketStates, type State, type TicketState } from "./graph.ts";
+import { claimJson } from "./holder.ts";
 import { CLOSING_REASONS, readEffort } from "./ticket.ts";
 
 const USAGE = `usage: pocket list [effort] [--open] [--state a,b] [--json]
@@ -14,10 +15,11 @@ table: # STATE KIND BLOCKED BY TITLE, then a footer counting tickets by state.
 
 STATE is one derived word: frontier, claimed, blocked, triage (needs-triage
 or needs-info), unparseable, or the closing reason. KIND is the Type or Role
-(- for neither). Open blockers are marked, as in *11*. The effort is the one
-holding the cwd, or the given effort (the same as -e: a path from the cwd,
-then a name under the tracker root). On a tty, titles are cut to the
-terminal width; piped output is never cut.
+(- for neither). A claimed ticket also shows the claim's age (claimed 3h).
+Open blockers are marked, as in *11*. The effort is the one holding the cwd,
+or the given effort (the same as -e: a path from the cwd, then a name under
+the tracker root). On a tty, titles are cut to the terminal width; piped
+output is never cut.
 
 Outside every effort, a bare list prints one line per effort under the
 tracker root instead: open, frontier and claimed counts and whether it has a
@@ -31,14 +33,15 @@ nearest .scratch/ above the cwd; POCKET_ROOT overrides it.
 
 const HEADINGS = ["#", "STATE", "KIND", "BLOCKED BY", "TITLE"] as const;
 
-function row({ ticket, state, openBlockers }: TicketState): string[] {
+function row({ ticket, state, openBlockers }: TicketState, now: Date): string[] {
   const number = ticketNumber(ticket.number);
   if (!ticket.parsed) return [number, state, "-", "-", ticket.file];
+  const shown = ticket.claim === undefined ? state : `${state} ${age(ticket.claim.time, now)}`;
   const open = new Set(openBlockers);
   const blockers = ticket.blockedBy
     .map((n) => (open.has(n) ? `*${ticketNumber(n)}*` : ticketNumber(n)))
     .join(", ");
-  return [number, state, ticket.type ?? ticket.role ?? "-", blockers || "-", ticket.title];
+  return [number, shown, ticket.type ?? ticket.role ?? "-", blockers || "-", ticket.title];
 }
 
 /** Cut text to `room` characters, marking the cut with an ellipsis. */
@@ -142,7 +145,11 @@ export const listCommand: Command = {
     const warnings = tickets.flatMap((t) =>
       t.parsed ? [] : [`${t.file}: unparseable: ${t.reason}`],
     );
-    const text = table(states.map(row), options.width) + footer(states);
+    const text =
+      table(
+        states.map((s) => row(s, options.now)),
+        options.width,
+      ) + footer(states);
     return Promise.resolve({
       text,
       warnings,
@@ -156,6 +163,10 @@ export const listCommand: Command = {
           kind: ticket.parsed ? (ticket.type ?? ticket.role ?? null) : null,
           blockedBy: ticket.parsed ? ticket.blockedBy : [],
           openBlockers,
+          claim:
+            ticket.parsed && ticket.claim !== undefined
+              ? claimJson(ticket.claim, options.now)
+              : null,
         })),
         counts: countStates(states),
       },

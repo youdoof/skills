@@ -63,6 +63,12 @@ const invocations: Record<string, (t: TestContext) => Promise<string>> = {
     const root = tree(t, { "issues/01-one.md": ticket({ title: "One" }) });
     return (await pocket(["set", "1", "--role", "needs-info", "--json"], { cwd: root })).stdout;
   },
+  release: async (t) => {
+    const root = tree(t, {
+      "issues/01-one.md": ticket({ title: "One", claim: "- [bot-7] 2026-12-18T09:00Z" }),
+    });
+    return (await pocket(["release", "1", "--json", "--as", "bot-7"], { cwd: root })).stdout;
+  },
   comment: async (t) => {
     const root = tree(t, { "issues/01-one.md": ticket({ title: "One" }) });
     return (await pocket(["comment", "1", "-m", "Hi", "--json", "--as", "bot-7"], { cwd: root }))
