@@ -33,6 +33,10 @@ export interface Ticket {
   status: Status;
   blockedBy: number[];
   claim: Claim | undefined;
+  /** `Superseded by:` target number, as written. */
+  supersededBy: string | undefined;
+  /** `Moved to:` target. */
+  movedTo: string | undefined;
 }
 
 /** A ticket file the reader could not read. Counts as blocking. */
@@ -60,7 +64,8 @@ const KEYS = [
 ] as const;
 type Key = (typeof KEYS)[number];
 
-const FILENAME = /^(\d+)-(.+)\.md$/;
+/** A ticket file name: `<N>-<slug>.md`. */
+export const FILENAME = /^(\d+)-(.+)\.md$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const CLAIM = /^(.+) \[([^\]\s]+)\] (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z)$/;
 
@@ -153,6 +158,8 @@ function parse(number: number, file: string, text: string): Ticket {
     status,
     blockedBy: parseBlockers(blockers),
     claim: claim === undefined ? undefined : parseClaim(claim),
+    supersededBy: superseded,
+    movedTo: header.get("Moved to"),
   };
 }
 
