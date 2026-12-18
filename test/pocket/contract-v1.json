@@ -43,6 +43,11 @@
       "holder": "object",
       "refreshed": "boolean",
       "changed": "array"
+    },
+    "comment": {
+      "ticket": "number",
+      "holder": "object",
+      "changed": "array"
     }
   },
   "listTicket": {

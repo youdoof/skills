@@ -15,7 +15,7 @@ Mark ticket <N> as yours before you start it. The Holder is git user.name
 `;
 
 /** The ticket at `file` in a snapshot read under the lock. */
-function target(tickets: readonly TicketFile[], file: string, what: string): Ticket {
+export function target(tickets: readonly TicketFile[], file: string, what: string): Ticket {
   const found = tickets.find((t) => t.file === file);
   if (found === undefined) {
     throw new PocketError(what, `${file} vanished`, "pocket list", EXIT.refused);
