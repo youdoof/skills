@@ -133,6 +133,11 @@ void test("POCKET_ROOT overrides the root; a relative value resolves against the
     "01  task  Chosen one\n",
   );
   assert.equal((await pocket(["show", "1", "-e", "chosen"], { cwd, env: relative })).code, 0);
+  const claimed = await pocket(["claim", "1", "-e", "chosen", "--as", "bot-7"], {
+    cwd,
+    env: relative,
+  });
+  assert.equal(claimed.code, 0, claimed.stderr);
   const absolute = { POCKET_ROOT: join(root, "away") };
   assert.equal(
     (await pocket(["frontier"], { cwd, env: absolute })).stderr,
