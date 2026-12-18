@@ -3,6 +3,7 @@ import { currentEffort } from "./effort.ts";
 import { ticketNumber } from "./output.ts";
 import { usageError } from "./errors.ts";
 import { checkBlockers, numberList, roleValue, stringFlag, typeValue } from "./fields.ts";
+import { dateStamp } from "./writer.ts";
 import { writeEffort } from "./store.ts";
 
 const USAGE = `usage: pocket new "<title>" [--type T | --role R] [--blocked-by 1,4] [-e <effort>] [--json]
@@ -48,7 +49,7 @@ export const newCommand: Command = {
       numberList(stringFlag(flags, "--blocked-by"), "--blocked-by", "new", help, true) ?? [];
     const effort = currentEffort(options.cwd, global.effort, "new", options.env);
     const body = await options.stdin();
-    const created = options.now.toISOString().slice(0, 10);
+    const created = dateStamp(options.now);
     const { changed, result } = await writeEffort(effort, "new", ({ tickets }) => {
       const number = Math.max(0, ...tickets.map((t) => t.number)) + 1;
       checkBlockers(blockedBy, number, tickets, "new");

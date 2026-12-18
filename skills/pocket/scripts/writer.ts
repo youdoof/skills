@@ -10,6 +10,11 @@ export function claimStamp(time: Date): string {
   return `${time.toISOString().slice(0, 16)}Z`;
 }
 
+/** A `Created` or `Closed` date: the UTC day of `now`, `YYYY-MM-DD`. */
+export function dateStamp(now: Date): string {
+  return now.toISOString().slice(0, 10);
+}
+
 export function formatClaim(claim: Claim): string {
   if (claim.time === undefined) return "unknown";
   return `${claim.human} [${claim.session}] ${claimStamp(claim.time)}`;
