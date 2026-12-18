@@ -5,6 +5,7 @@ import { PocketError, usageError } from "./errors.ts";
 import { frontierCommand } from "./frontier.ts";
 import { helpCommand } from "./help.ts";
 import { listCommand } from "./list.ts";
+import { newCommand } from "./new.ts";
 import { renderError, renderSuccess } from "./output.ts";
 import { showCommand } from "./show.ts";
 
@@ -41,6 +42,7 @@ for (const command of [
   showCommand,
   listCommand,
   claimCommand,
+  newCommand,
 ]) {
   commands.set(command.name, command);
 }
