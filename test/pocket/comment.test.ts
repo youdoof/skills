@@ -24,6 +24,7 @@ void test("comment -m appends a Comments section at the end of the body", async 
   assert.equal(
     readFileSync(join(root, "issues/01-dig-beds.md"), "utf8"),
     "# Dig the beds\n" +
+      "\n" +
       "Status: open\n" +
       "Blocked by: none\n" +
       "Created: 2026-12-01\n" +
@@ -55,7 +56,7 @@ void test("a second comment appends after the first; entries are never rewritten
   assert.equal(result.code, 0);
   assert.equal(
     readFileSync(join(root, "issues/01-dig-beds.md"), "utf8"),
-    "# Dig the beds\nStatus: open\nBlocked by: none\nCreated: 2026-12-01\n\n" +
+    "# Dig the beds\n\nStatus: open\nBlocked by: none\nCreated: 2026-12-01\n\n" +
       "## What to build\n\nTurn the soil.\n\n## Comments\n\n" +
       "### Sam Roe [e5f6a7b8] 2026-12-17T08:00Z\n\nFirst note.\n\n" +
       "### Pat Doe [a1b2c3d4] 2026-12-18T12:00Z\n\nSecond note.\n\nTwo paragraphs.\n",
@@ -78,7 +79,7 @@ void test("on a closed ticket, Comments is created after the Answer section", as
   assert.deepEqual(result, { stdout: "commented 03 (Pat Doe [bot-7])\n", stderr: "", code: 0 });
   assert.equal(
     readFileSync(join(root, "issues/03-pick-seeds.md"), "utf8"),
-    "# Pick seeds\nType: grilling\nStatus: resolved\nBlocked by: none\n" +
+    "# Pick seeds\n\nType: grilling\nStatus: resolved\nBlocked by: none\n" +
       "Created: 2026-12-01\nClosed: 2026-12-10\n\n" +
       "## Question\n\nWhich seeds?\n\n## Answer\n\nBeans.\n\n" +
       "## Comments\n\n### Pat Doe [bot-7] 2026-12-18T12:00Z\n\nBeans sprouted.\n\n" +
@@ -96,7 +97,7 @@ void test("an existing Comments section followed by another section gets the ent
   await pocket(["comment", "1", "-m", "New.", "--as", "bot-7"], { cwd: root });
   assert.equal(
     readFileSync(join(root, "issues/01-a.md"), "utf8"),
-    "# A\nStatus: open\nBlocked by: none\nCreated: 2026-12-01\n\n" +
+    "# A\n\nStatus: open\nBlocked by: none\nCreated: 2026-12-01\n\n" +
       "Body.\n\n## Comments\n\n### Sam Roe [e5f6a7b8] 2026-12-17T08:00Z\n\nOld.\n\n" +
       "### - [bot-7] 2026-12-18T12:00Z\n\nNew.\n\n## Later\n\nText.",
   );
@@ -111,7 +112,7 @@ void test("without -m the text comes from stdin", async (t) => {
   assert.equal(result.stdout, "commented 01 (- [bot-7])\n");
   assert.equal(
     readFileSync(join(root, "issues/01-a.md"), "utf8"),
-    "# A\nStatus: open\nBlocked by: none\nCreated: 2026-12-01\n\n" +
+    "# A\n\nStatus: open\nBlocked by: none\nCreated: 2026-12-01\n\n" +
       "Body.\n\n## Comments\n\n### - [bot-7] 2026-12-18T12:00Z\n\nFrom a pipe.\n",
   );
 });
