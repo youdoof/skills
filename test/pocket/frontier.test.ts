@@ -303,3 +303,78 @@ void test("-e names the effort by a cwd-relative path", async (t) => {
     code: 1,
   });
 });
+
+void test("frontier --mine lists only your own claims, with their age, in number order", async (t) => {
+  const root = tree(t, {
+    "issues/03-mine-old.md": ticket({
+      title: "Old work",
+      type: "task",
+      blockedBy: "05",
+      claim: "Pat Doe [a1b2c3d4] 2026-12-16T09:00Z",
+    }),
+    "issues/05-theirs.md": ticket({
+      title: "Theirs",
+      claim: "Sam Roe [e5f6a7b8] 2026-12-18T09:00Z",
+    }),
+    "issues/10-mine.md": ticket({
+      title: "New work",
+      role: "ready-for-agent",
+      claim: "Other Name [a1b2c3d4] 2026-12-18T11:15Z",
+    }),
+    "issues/11-free.md": ticket({ title: "Free" }),
+  });
+  const result = await pocket(["frontier", "--mine"], {
+    cwd: root,
+    env: { CLAUDE_CODE_SESSION_ID: "a1b2c3d4-0000" },
+  });
+  assert.deepEqual(result, {
+    stdout:
+      "03  task             claimed 2d ago   Old work\n" +
+      "10  ready-for-agent  claimed 45m ago  New work\n",
+    stderr: "",
+    code: 0,
+  });
+});
+
+void test("frontier --mine with no claims says so and exits 0", async (t) => {
+  const root = tree(t, { "issues/01-free.md": ticket({ title: "Free" }) });
+  const result = await pocket(["frontier", "--mine", "--as", "bot-7"], { cwd: root });
+  assert.deepEqual(result, { stdout: "no claims held by [bot-7]\n", stderr: "", code: 0 });
+});
+
+void test("frontier --mine needs a session or --as", async (t) => {
+  const root = tree(t, { "issues/01-free.md": ticket({ title: "Free" }) });
+  const result = await pocket(["frontier", "--mine"], { cwd: root });
+  assert.equal(result.code, 2);
+  assert.equal(result.stderr.split("\n")[1], "try: pocket frontier --mine --as <name>");
+});
+
+void test("frontier --mine --json gives each claim with its age", async (t) => {
+  const root = tree(t, {
+    "issues/02-mine.md": ticket({ title: "Mine", claim: "- [bot-7] 2026-12-18T10:00Z" }),
+  });
+  const result = await pocket(["frontier", "--mine", "--json", "--as", "bot-7"], { cwd: root });
+  assert.deepEqual(JSON.parse(result.stdout), {
+    pocket: 1,
+    command: "frontier",
+    ok: true,
+    warnings: [],
+    frontier: [
+      {
+        ticket: 2,
+        file: "issues/02-mine.md",
+        title: "Mine",
+        kind: null,
+        flags: [],
+        claim: { human: "-", session: "bot-7", time: "2026-12-18T10:00Z", age: "2h" },
+      },
+    ],
+    explanation: [],
+  });
+});
+
+void test("frontier --mine still warns about unparseable tickets, which might be yours", async (t) => {
+  const root = tree(t, { "issues/01-odd.md": "# Odd\nStatus: maybe\nBlocked by: none\n" });
+  const result = await pocket(["frontier", "--mine", "--as", "bot-7"], { cwd: root });
+  assert.equal(result.stderr, "warning: issues/01-odd.md: unparseable: Status: unknown maybe\n");
+});

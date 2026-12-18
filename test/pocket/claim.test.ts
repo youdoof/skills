@@ -278,3 +278,25 @@ void test("claiming a blocked or needs-triage ticket succeeds with a warning", a
     code: 0,
   });
 });
+
+void test("claims never expire: a year-old claim still blocks claim and frontier, its age shown", async (t) => {
+  const root = tree(t, {
+    "issues/01-old.md": ticket({ title: "Old", claim: "Sam Roe [e5f6a7b8] 2025-12-18T12:00Z" }),
+    "issues/02-next.md": ticket({ title: "Next", blockedBy: "01" }),
+  });
+  const claim = await pocket(["claim", "1", "--as", "bot-7"], { cwd: root });
+  assert.equal(claim.code, 1);
+  assert.equal(
+    claim.stderr.split("\n")[0],
+    "pocket: claim 1: claimed by Sam Roe [e5f6a7b8] 365d ago",
+  );
+  assert.equal(
+    (await pocket(["frontier"], { cwd: root })).stdout,
+    "nothing takeable: 01 claimed by Sam Roe [e5f6a7b8] 365d ago; " +
+      "02 waits on 01 (claimed by Sam Roe [e5f6a7b8] 365d ago)\n",
+  );
+  assert.equal(
+    (await pocket(["show", "1"], { cwd: root })).stdout.split("\n")[0],
+    "01  claimed by Sam Roe [e5f6a7b8] 365d ago",
+  );
+});

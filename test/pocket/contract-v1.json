@@ -58,6 +58,7 @@
     "state": "string",
     "kind": "string",
     "blockedBy": "array",
-    "openBlockers": "array"
+    "openBlockers": "array",
+    "claim": "null"
   }
 }
