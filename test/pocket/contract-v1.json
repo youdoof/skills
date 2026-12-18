@@ -21,6 +21,17 @@
     "frontier": {
       "frontier": "array",
       "explanation": "array"
+    },
+    "show": {
+      "ticket": "number",
+      "file": "string",
+      "title": "string",
+      "state": "string",
+      "claim": "object",
+      "openBlockers": "array",
+      "reason": "null",
+      "status": "string",
+      "text": "string"
     }
   }
 }

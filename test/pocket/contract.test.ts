@@ -33,6 +33,12 @@ const invocations: Record<string, (t: TestContext) => Promise<string>> = {
     });
     return (await pocket(["frontier", "--json"], { cwd: join(root, "issues") })).stdout;
   },
+  show: async (t) => {
+    const root = tree(t, {
+      "issues/01-one.md": ticket({ title: "One", claim: "Pat Doe [a1b2c3d4] 2026-12-18T09:00Z" }),
+    });
+    return (await pocket(["show", "1", "--json"], { cwd: root })).stdout;
+  },
 };
 
 function jsonType(value: unknown): string {

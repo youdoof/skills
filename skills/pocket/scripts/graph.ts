@@ -1,4 +1,4 @@
-import type { Claim, Ticket, TicketFile } from "./ticket.ts";
+import type { Claim, Status, Ticket, TicketFile } from "./ticket.ts";
 
 /** A blocker closed for a reason other than resolved, flagged on dependents. */
 export interface Flag {
@@ -115,4 +115,29 @@ export function frontier(tickets: readonly TicketFile[], now: Date): Frontier {
     });
   }
   return { entries, explanation };
+}
+
+/** One ticket's derived state word: frontier, claimed, blocked, triage, unparseable or its closing reason. */
+export type State =
+  "frontier" | "claimed" | "blocked" | "triage" | "unparseable" | Exclude<Status, "open">;
+
+export interface Derived {
+  state: State;
+  /** Blockers still open, unknown or unparseable, in number order. */
+  openBlockers: number[];
+}
+
+/** Derive one ticket's state against the rest of its effort. A claim outranks blockers. */
+export function derive(t: TicketFile, tickets: readonly TicketFile[]): Derived {
+  if (!t.parsed) return { state: "unparseable", openBlockers: [] };
+  const byNumber = new Map(tickets.map((other) => [other.number, other]));
+  const openBlockers = t.blockedBy.filter((n) => {
+    const blocker = byNumber.get(n);
+    return blocker?.parsed !== true || blocker.status === "open";
+  });
+  if (t.status !== "open") return { state: t.status, openBlockers };
+  if (t.claim !== undefined) return { state: "claimed", openBlockers };
+  if (openBlockers.length > 0) return { state: "blocked", openBlockers };
+  if (!TAKEABLE_ROLES.has(t.role)) return { state: "triage", openBlockers };
+  return { state: "frontier", openBlockers };
 }
