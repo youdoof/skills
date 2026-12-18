@@ -12,7 +12,7 @@ Core:
   pocket comment <N> -m "<text>"            append a comment (or text on stdin)
 More:
   pocket list [effort] [--open] [--state a,b]    pocket new "<title>"    pocket set <N>
-  pocket release <N>    pocket reopen <N>    pocket check [effort...] [--fix]
+  pocket release <N> [--take-over]    pocket reopen <N>    pocket check [effort...] [--fix]
 Global flags: -e <effort>  --json  --as <name>
 Exit codes: 0 ok, 1 refused, 2 usage, 3 lock busy
 Full usage: pocket <command> --help

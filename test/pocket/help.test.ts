@@ -13,7 +13,7 @@ Core:
   pocket comment <N> -m "<text>"            append a comment (or text on stdin)
 More:
   pocket list [effort] [--open] [--state a,b]    pocket new "<title>"    pocket set <N>
-  pocket release <N>    pocket reopen <N>    pocket check [effort...] [--fix]
+  pocket release <N> [--take-over]    pocket reopen <N>    pocket check [effort...] [--fix]
 Global flags: -e <effort>  --json  --as <name>
 Exit codes: 0 ok, 1 refused, 2 usage, 3 lock busy
 Full usage: pocket <command> --help
@@ -22,6 +22,30 @@ Full usage: pocket <command> --help
 void test("pocket help prints the cheat sheet with the six core commands first", async () => {
   const result = await pocket(["help"]);
   assert.deepEqual(result, { stdout: CHEAT_SHEET, stderr: "", code: 0 });
+});
+
+void test("the cheat sheet is about 15 lines and names every command", async () => {
+  const { stdout } = await pocket(["help"]);
+  assert.equal(stdout.trimEnd().split("\n").length, 15);
+  const named = new Set([...stdout.matchAll(/pocket ([a-z]+)/g)].map((m) => m[1]));
+  for (const name of [
+    "frontier",
+    "show",
+    "claim",
+    "resolve",
+    "close",
+    "comment",
+    "list",
+    "new",
+    "set",
+    "release",
+    "reopen",
+    "check",
+  ]) {
+    assert.ok(named.has(name), `cheat sheet names ${name}`);
+    const usage = await pocket([name, "--help"]);
+    assert.equal(usage.code, 0, `pocket ${name} --help runs`);
+  }
 });
 
 const HELP_USAGE = `usage: pocket help [command]
