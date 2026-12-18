@@ -8,7 +8,7 @@ Issues and specs for this repo live as markdown files in `.scratch/`, read and w
 - pocket writes the header, answers, comments and map index lines; you write the prose. Prose is titles, bodies, `spec.md`, the map's Destination, Notes and fog, and a new effort (mkdir plus `map.md`, `spec.md` or `issues/`, keeping the `## Decisions so far` heading exact).
 - After writing prose in a ticket or the map, run `pocket check`. If it reports legacy header shapes, `pocket check --fix` rewrites them.
 - Before starting any ticket, `pocket claim <N>`; finish with `pocket resolve <N>`.
-- Run `pocket`, or `node ~/.agents/skills/pocket/scripts/pocket` (or wherever the pocket skill is installed). If neither runs, stop and ask the user to install it: `npx skills add youdoof/skills --skill pocket`.
+- Run `pocket`, or `node ~/.agents/skills/pocket/scripts/pocket` (or wherever the pocket skill is installed). If neither runs, stop and ask the user to install it: `npx skills add youdoof/skills --skill pocket -g`.
 
 | When a skill says | Run                                                                    |
 | ----------------- | ---------------------------------------------------------------------- |
