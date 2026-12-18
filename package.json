@@ -11,7 +11,8 @@
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "test": "node --test \"test/**/*.test.ts\"",
-    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run test",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"skills/pocket/scripts/**\" --test-coverage-lines=90 \"test/**/*.test.ts\"",
+    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run coverage",
     "corpus": "node test/pocket/corpus.ts"
   },
   "devDependencies": {
