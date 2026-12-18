@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import type { TestContext } from "node:test";
 
 /**
@@ -58,4 +59,24 @@ export function ticket(fields: TicketFields): string {
   }
   lines.push("", fields.body ?? "## What to build\n\nSomething.\n");
   return lines.join("\n");
+}
+
+/**
+ * A digest of every file under `root` (paths and bytes), to prove a command
+ * left the tree byte-identical.
+ */
+export function treeDigest(root: string): string {
+  const hash = createHash("sha256");
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    )) {
+      const full = join(dir, entry.name);
+      hash.update(`${relative(root, full)}\0`);
+      if (entry.isDirectory()) walk(full);
+      else hash.update(readFileSync(full));
+    }
+  };
+  walk(root);
+  return hash.digest("hex");
 }

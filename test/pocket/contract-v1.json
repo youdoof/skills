@@ -37,6 +37,12 @@
       "effort": "string",
       "tickets": "array",
       "counts": "object"
+    },
+    "claim": {
+      "ticket": "number",
+      "holder": "object",
+      "refreshed": "boolean",
+      "changed": "array"
     }
   },
   "listTicket": {
