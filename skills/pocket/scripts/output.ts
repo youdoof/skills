@@ -30,7 +30,7 @@ export function renderError(
   warnings: readonly string[],
   json: boolean,
 ): RunResult {
-  const stderr = `${warningLines(warnings)}pocket: ${error.what}: ${error.why}\ntry: ${error.tryCommand}\n`;
+  const stderr = `${warningLines(warnings)}pocket: ${error.what}: ${error.why}\ntry: ${error.tryCommand}\n${(error.detail?.lines ?? []).map((line) => `${line}\n`).join("")}`;
   if (!json) {
     return { stdout: "", stderr, code: error.exitCode };
   }
@@ -39,7 +39,13 @@ export function renderError(
     command,
     ok: false,
     warnings,
-    error: { what: error.what, why: error.why, try: error.tryCommand, exit: error.exitCode },
+    error: {
+      what: error.what,
+      why: error.why,
+      try: error.tryCommand,
+      exit: error.exitCode,
+      ...error.detail?.data,
+    },
   };
   return { stdout: `${JSON.stringify(envelope)}\n`, stderr, code: error.exitCode };
 }

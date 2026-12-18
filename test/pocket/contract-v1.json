@@ -34,6 +34,7 @@
       "text": "string"
     },
     "list": {
+      "effort": "string",
       "tickets": "array",
       "counts": "object"
     }
@@ -46,5 +47,21 @@
     "kind": "string",
     "blockedBy": "array",
     "openBlockers": "array"
+  },
+  "listSummary": {
+    "root": "string",
+    "efforts": "array"
+  },
+  "effortSummary": {
+    "name": "string",
+    "open": "number",
+    "frontier": "number",
+    "claimed": "number",
+    "map": "boolean",
+    "spec": "boolean"
+  },
+  "errorEfforts": {
+    "root": "string",
+    "efforts": "array"
   }
 }

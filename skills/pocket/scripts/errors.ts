@@ -8,6 +8,11 @@ export const EXIT = {
 
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
+export interface ErrorDetail {
+  lines: string[];
+  data: Record<string, unknown>;
+}
+
 /**
  * A failure pocket explains to the caller: printed as
  * `pocket: <what>: <why>` then `try: <next command>`.
@@ -17,14 +22,23 @@ export class PocketError extends Error {
   readonly why: string;
   readonly tryCommand: string;
   readonly exitCode: ExitCode;
+  /** Extra lines printed after `try:`, and extra keys for the `--json` error. */
+  readonly detail: ErrorDetail | undefined;
 
-  constructor(what: string, why: string, tryCommand: string, exitCode: ExitCode) {
+  constructor(
+    what: string,
+    why: string,
+    tryCommand: string,
+    exitCode: ExitCode,
+    detail?: ErrorDetail,
+  ) {
     super(`${what}: ${why}`);
     this.name = "PocketError";
     this.what = what;
     this.why = why;
     this.tryCommand = tryCommand;
     this.exitCode = exitCode;
+    this.detail = detail;
   }
 }
 
