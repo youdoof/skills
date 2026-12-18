@@ -1,6 +1,6 @@
 import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
-import { lockedTicket } from "./claim.ts";
+import { target } from "./claim.ts";
 import { EXIT, PocketError } from "./errors.ts";
 import { age, ticketNumber } from "./graph.ts";
 import { claimJson, claimedByOther, holds, resolveHolder } from "./holder.ts";
@@ -25,10 +25,10 @@ export const releaseCommand: Command = {
     const ref = positionals[0] ?? "";
     const what = `release ${ref}`;
     const holder = resolveHolder(global, options, "release", `pocket release ${ref}`);
-    const found = findTicket(ref, options.cwd, global.effort, "release");
+    const found = findTicket(ref, options.cwd, global.effort, "release", options.env);
     const label = ticketNumber(found.ticket.number);
     const { changed, result } = await writeEffort(found.effort, what, ({ tickets }) => {
-      const ticket = lockedTicket(tickets, found.ticket.file, what);
+      const ticket = target(tickets, found.ticket.file, what);
       const claim = ticket.claim;
       if (claim === undefined) {
         throw new PocketError(what, "ticket is not claimed", `pocket show ${label}`, EXIT.refused);

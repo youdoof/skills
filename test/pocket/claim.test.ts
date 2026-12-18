@@ -29,6 +29,7 @@ void test("claim marks an unclaimed ticket with the Holder and a minute timestam
   assert.equal(
     readFileSync(join(root, "issues/01-dig-beds.md"), "utf8"),
     "# Dig the beds\n" +
+      "\n" +
       "Role: ready-for-agent\n" +
       "Status: open\n" +
       "Blocked by: none\n" +

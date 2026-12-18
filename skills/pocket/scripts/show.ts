@@ -42,7 +42,7 @@ export const showCommand: Command = {
       effort,
       tickets,
       ticket: found,
-    } = findTicket(positionals[0] ?? "", options.cwd, global.effort, "show");
+    } = findTicket(positionals[0] ?? "", options.cwd, global.effort, "show", options.env);
     const text = readFileSync(join(effort, found.file), "utf8");
     const status = statusLine(found, tickets, options.now);
     const { state, openBlockers } = derive(found, tickets);

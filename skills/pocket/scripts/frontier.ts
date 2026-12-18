@@ -66,7 +66,7 @@ export const frontierCommand: Command = {
     const holder = flags.has("--mine")
       ? resolveHolder(global, options, "frontier", "pocket frontier --mine")
       : undefined;
-    const effort = currentEffort(options.cwd, global.effort, "frontier");
+    const effort = currentEffort(options.cwd, global.effort, "frontier", options.env);
     const tickets = readEffort(effort);
     const warnings = tickets.flatMap((t) =>
       t.parsed ? [] : [`${t.file}: unparseable: ${t.reason}`],

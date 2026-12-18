@@ -34,6 +34,7 @@
       "text": "string"
     },
     "list": {
+      "effort": "string",
       "tickets": "array",
       "counts": "object"
     },
@@ -49,6 +50,11 @@
       "released": "object",
       "tookOver": "boolean",
       "changed": "array"
+    },
+    "comment": {
+      "ticket": "number",
+      "holder": "object",
+      "changed": "array"
     }
   },
   "listTicket": {
@@ -60,5 +66,21 @@
     "blockedBy": "array",
     "openBlockers": "array",
     "claim": "null"
+  },
+  "listSummary": {
+    "root": "string",
+    "efforts": "array"
+  },
+  "effortSummary": {
+    "name": "string",
+    "open": "number",
+    "frontier": "number",
+    "claimed": "number",
+    "map": "boolean",
+    "spec": "boolean"
+  },
+  "errorEfforts": {
+    "root": "string",
+    "efforts": "array"
   }
 }
