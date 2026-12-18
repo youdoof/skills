@@ -1,12 +1,12 @@
 import type { Command } from "./command.ts";
-import { currentEffort } from "./effort.ts";
-import { EXIT, PocketError, usageError } from "./errors.ts";
+import { findTicket } from "./address.ts";
+import { EXIT, PocketError } from "./errors.ts";
 import { claimedBy, ticketNumber } from "./graph.ts";
 import { resolveHolder } from "./holder.ts";
 import { writeEffort } from "./store.ts";
 import type { Ticket, TicketFile } from "./ticket.ts";
 
-const USAGE = `usage: pocket claim <N> [-e <effort>] [--as <name>] [--json]
+const USAGE = `usage: pocket claim <N | issues/<N>-<slug>.md> [-e <effort>] [--as <name>] [--json]
 
 Mark ticket <N> as yours before you start it. The Holder is git user.name
 (- if unset) plus the first 8 characters of CLAUDE_CODE_SESSION_ID, or
@@ -14,16 +14,11 @@ Mark ticket <N> as yours before you start it. The Holder is git user.name
 "claimed <N> (<human> [<session>])".
 `;
 
-/** Parse a ticket-number argument; a usage error otherwise. */
-function ticketArg(arg: string, what: string, usage: string): number {
-  if (!/^\d+$/.test(arg)) throw usageError(what, `not a ticket number: ${arg}`, usage);
-  return Number(arg);
-}
-
-function target(tickets: readonly TicketFile[], n: number, what: string): Ticket {
-  const found = tickets.find((t) => t.number === n);
+/** The ticket at `file` in a snapshot read under the lock. */
+function target(tickets: readonly TicketFile[], file: string, what: string): Ticket {
+  const found = tickets.find((t) => t.file === file);
   if (found === undefined) {
-    throw new PocketError(what, `no ticket ${ticketNumber(n)}`, "pocket frontier", EXIT.refused);
+    throw new PocketError(what, `${file} vanished`, "pocket list", EXIT.refused);
   }
   if (!found.parsed) {
     throw new PocketError(
@@ -42,14 +37,14 @@ export const claimCommand: Command = {
   flags: [],
   positionals: { min: 1, max: 1 },
   run: async ({ positionals, global, options }) => {
-    const n = ticketArg(positionals[0] ?? "", "claim", "pocket claim --help");
-    const label = ticketNumber(n);
-    const what = `claim ${label}`;
-    const holder = resolveHolder(global, options, "claim", `pocket claim ${label}`);
-    const effort = currentEffort(options.cwd, global.effort, "claim");
+    const ref = positionals[0] ?? "";
+    const what = `claim ${ref}`;
+    const holder = resolveHolder(global, options, "claim", `pocket claim ${ref}`);
+    const found = findTicket(ref, options.cwd, global.effort, "claim");
+    const label = ticketNumber(found.ticket.number);
     const now = new Date(Math.floor(options.now.getTime() / 60_000) * 60_000);
-    const { changed, result } = await writeEffort(effort, what, ({ tickets }) => {
-      const ticket = target(tickets, n, what);
+    const { changed, result } = await writeEffort(found.effort, what, ({ tickets }) => {
+      const ticket = target(tickets, found.ticket.file, what);
       if (ticket.status !== "open") {
         throw new PocketError(
           what,
@@ -82,7 +77,7 @@ export const claimCommand: Command = {
     return {
       text: `claimed ${label} (${who}${result.refreshed ? ", refreshed" : ""})\n`,
       warnings: [],
-      data: { ticket: n, holder, refreshed: result.refreshed, changed },
+      data: { ticket: found.ticket.number, holder, refreshed: result.refreshed, changed },
     };
   },
 };

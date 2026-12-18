@@ -24,7 +24,7 @@ export function writeTicket(t: Ticket): string {
     ["Type", t.type],
     ["Role", t.role],
     ["Status", t.status],
-    ["Superseded by", t.supersededBy === undefined ? undefined : padded(t.supersededBy)],
+    ["Superseded by", t.supersededBy === undefined ? undefined : padded(Number(t.supersededBy))],
     ["Moved to", t.movedTo],
     ["Blocked by", blockers.length === 0 ? "none" : blockers.map(padded).join(", ")],
     ["Claim", t.claim === undefined ? undefined : formatClaim(t.claim)],

@@ -81,7 +81,7 @@ void test("with neither a session id nor --as, claim fails naming --as and write
     stdout: "",
     stderr:
       "pocket: claim: no session: CLAUDE_CODE_SESSION_ID is unset; pass --as <name>\n" +
-      "try: pocket claim 01 --as <name>\n",
+      "try: pocket claim 1 --as <name>\n",
     code: 2,
   });
   assert.equal(treeDigest(root), before);
@@ -99,7 +99,7 @@ void test("a ticket another session holds is refused and the tree is byte-identi
   assert.equal(result.code, 1);
   assert.equal(
     result.stderr.split("\n")[0],
-    "pocket: claim 01: claimed by Sam Roe [e5f6a7b8] 3h ago",
+    "pocket: claim 1: claimed by Sam Roe [e5f6a7b8] 3h ago",
   );
   assert.equal(treeDigest(root), before);
 });
@@ -157,7 +157,7 @@ void test("a write that would leave an invalid ticket is refused before touching
   assert.equal(result.code, 1);
   assert.equal(
     result.stderr,
-    "pocket: claim 01: refusing to write issues/01-odd.md: Closed must be set exactly when not open\n" +
+    "pocket: claim 1: refusing to write issues/01-odd.md: Closed must be set exactly when not open\n" +
       "try: pocket check\n",
   );
   assert.equal(treeDigest(root), before);
@@ -168,16 +168,19 @@ void test("claiming a closed ticket is refused", async (t) => {
   const before = treeDigest(root);
   const result = await pocket(["claim", "1", "--as", "bot-7"], { cwd: root });
   assert.equal(result.code, 1);
-  assert.equal(result.stderr.split("\n")[0], "pocket: claim 01: ticket is resolved");
+  assert.equal(result.stderr.split("\n")[0], "pocket: claim 1: ticket is resolved");
   assert.equal(treeDigest(root), before);
 });
 
-void test("an unknown ticket number is refused; a non-number is a usage error", async (t) => {
+void test("claim addresses a ticket by number or by path; an unknown one is refused", async (t) => {
   const root = tree(t, { "issues/01-a.md": ticket({ title: "A" }) });
+  const before = treeDigest(root);
   const missing = await pocket(["claim", "9", "--as", "bot-7"], { cwd: root });
   assert.equal(missing.code, 1);
-  assert.equal(missing.stderr.split("\n")[0], "pocket: claim 09: no ticket 09");
+  assert.equal(missing.stderr.split("\n")[0], "pocket: claim 9: no such ticket in this effort");
   const bad = await pocket(["claim", "x1", "--as", "bot-7"], { cwd: root });
-  assert.equal(bad.code, 2);
-  assert.equal(bad.stderr.split("\n")[0], "pocket: claim: not a ticket number: x1");
+  assert.equal(bad.code, 1);
+  assert.equal(treeDigest(root), before);
+  const byPath = await pocket(["claim", "issues/01-a.md", "--as", "bot-7"], { cwd: root });
+  assert.equal(byPath.stdout, "claimed 01 (- [bot-7])\n");
 });

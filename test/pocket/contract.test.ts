@@ -17,6 +17,8 @@ interface Contract {
   error: Shape;
   errorDetail: Shape;
   commands: Record<string, Shape>;
+  /** One element of `list --json` `tickets`, as a parsed ticket with a kind. */
+  listTicket: Shape;
 }
 
 const contract = JSON.parse(
@@ -33,11 +35,22 @@ const invocations: Record<string, (t: TestContext) => Promise<string>> = {
     });
     return (await pocket(["frontier", "--json"], { cwd: join(root, "issues") })).stdout;
   },
+  show: async (t) => {
+    const root = tree(t, {
+      "issues/01-one.md": ticket({ title: "One", claim: "Pat Doe [a1b2c3d4] 2026-12-18T09:00Z" }),
+    });
+    return (await pocket(["show", "1", "--json"], { cwd: root })).stdout;
+  },
+  list: async (t) => (await pocket(["list", "--json"], { cwd: listEffort(t) })).stdout,
   claim: async (t) => {
     const root = tree(t, { "issues/01-one.md": ticket({ title: "One" }) });
     return (await pocket(["claim", "1", "--json", "--as", "bot-7"], { cwd: root })).stdout;
   },
 };
+
+function listEffort(t: TestContext): string {
+  return tree(t, { "issues/01-one.md": ticket({ title: "One", type: "task" }) });
+}
 
 function jsonType(value: unknown): string {
   if (value === null) return "null";
@@ -70,4 +83,13 @@ void test("an error --json envelope matches contract-v1.json", async () => {
   >;
   assert.deepEqual(shapeOf(envelope), { ...contract.envelope, ...contract.error });
   assert.deepEqual(shapeOf(envelope["error"] as Record<string, unknown>), contract.errorDetail);
+});
+
+void test("a list --json ticket matches contract-v1.json", async (t) => {
+  const envelope = JSON.parse(
+    (await pocket(["list", "--json"], { cwd: listEffort(t) })).stdout,
+  ) as {
+    tickets: Record<string, unknown>[];
+  };
+  assert.deepEqual(envelope.tickets.map(shapeOf), [contract.listTicket]);
 });
