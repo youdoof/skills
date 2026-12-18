@@ -166,11 +166,17 @@ export const rows: Row[] = [
   none("`None.` is none", "21", ["Status: open", "Blocked by: None.", CREATED]),
   none("`None (…)` is none", "22", ["Status: open", "Blocked by: None (can start now)", CREATED]),
   none("`none (…)` is none", "23", ["Status: open", "Blocked by: none (nothing yet)", CREATED]),
+  none("`None (…).` is none", "27", [
+    "Status: open",
+    "Blocked by: None (can start now, alone).",
+    CREATED,
+  ]),
   none("an em dash is none", "24", ["Status: open", "Blocked by: —", CREATED]),
   none("an empty value is none", "25", ["Status: open", "Blocked by:", CREATED]),
   none("a missing Blocked by line is none", "26", ["Status: open", CREATED]),
   prose("titles after each number", "30", "01 (the base), 04 (the frame, with posts)"),
   prose("dashes and semicolons", "31", "04 — the frame; 01 - the base"),
+  prose("a title in brackets then a dash", "34", "01 (the base) — poured first, 04"),
   prose("commas without spaces", "32", "04,01"),
   prose("a trailing `.`", "33", "01 (the base), 04 (the frame)."),
   {
@@ -234,5 +240,101 @@ export const rows: Row[] = [
       "Built.",
       "",
     ].join("\n"),
+  },
+];
+
+/** A shape outside the legacy set: unparseable, never guessed at. */
+export interface UnparseableRow {
+  name: string;
+  input: string;
+  /** The reader's reason, as `check` reports it after `unparseable: `. */
+  reason: string;
+  line: number | null;
+}
+
+export const unparseableRows: UnparseableRow[] = [
+  {
+    name: "a blocker range",
+    input: file("Step", "Status: open", "Blocked by: 01–04 (the lot)", CREATED),
+    reason: "Blocked by: not a ticket number: 01–04 (the lot)",
+    line: null,
+  },
+  {
+    name: "a blocker range with spaces",
+    input: file("Step", "Status: open", "Blocked by: 01 – 04", CREATED),
+    reason: "Blocked by: not a ticket number: 01 – 04",
+    line: null,
+  },
+  {
+    name: "a blocker named by title only",
+    input: file("Step", "Status: open", "Blocked by: the frame", CREATED),
+    reason: "Blocked by: not a ticket number: the frame",
+    line: null,
+  },
+  {
+    name: "a number followed by more prose",
+    input: file("Step", "Status: open", "Blocked by: 01 and 04", CREATED),
+    reason: "Blocked by: not a ticket number: 01 and 04",
+    line: null,
+  },
+  {
+    name: "a dated Status with prose",
+    input: file("Step", "Status: resolved 2026-12-01 — done early", "Blocked by: none", CREATED),
+    reason: "Status: unknown resolved 2026-12-01 — done early",
+    line: null,
+  },
+  {
+    name: "a Type suffix other than (AFK) or (HITL)",
+    input: file(
+      "Step",
+      "Type: task (HITL — ask first)",
+      "Status: open",
+      "Blocked by: none",
+      CREATED,
+    ),
+    reason: "Type: unknown task (HITL — ask first)",
+    line: null,
+  },
+  {
+    name: "Status: claimed beside a Claim line",
+    input: file(
+      "Step",
+      "Status: claimed",
+      "Blocked by: none",
+      "Claim: Pat Doe [a1b2c3d4] 2026-12-17T09:00Z",
+      CREATED,
+    ),
+    reason: "Claim and Status: claimed together",
+    line: null,
+  },
+  {
+    name: "a triage Status beside a different Role",
+    input: file("Step", "Role: ready-for-agent", "Status: needs-info", "Blocked by: none", CREATED),
+    reason: "Role: ready-for-agent and Status: needs-info together",
+    line: null,
+  },
+  {
+    name: "a triage Status on a Decision ticket",
+    input: file("Step", "Type: research", "Status: needs-triage", "Blocked by: none", CREATED),
+    reason: "Type and Status: needs-triage together",
+    line: null,
+  },
+  {
+    name: "a bold field running on over two lines",
+    input: "# Step\n\n**Status:** open\n\n**Blocked by:** 01 (the base),\n04 (the frame)\n",
+    reason: "**Blocked by:** paragraph spans lines",
+    line: 5,
+  },
+  {
+    name: "a bold dialect with no Status",
+    input: "# Step\n\n**What to build:** A step: small.\n\n**Blocked by:** None\n",
+    reason: "missing Status",
+    line: null,
+  },
+  {
+    name: "bold fields spelled without their colon",
+    input: "# Step\n\n**Status** open\n\n**Blocked by** none\n",
+    reason: 'expected "Key: value"',
+    line: 3,
   },
 ];

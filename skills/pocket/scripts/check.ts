@@ -114,8 +114,10 @@ function headerLines(text: string): HeaderLine[] {
     const line = lines[index] ?? "";
     if (line.trim() === "") break;
     const colon = line.indexOf(": ");
+    // Only a word or words before the colon can be a key; prose such as a bold field is not.
+    const key = colon === -1 ? undefined : line.slice(0, colon);
     header.push({
-      key: colon === -1 ? undefined : line.slice(0, colon),
+      key: key !== undefined && /^[A-Za-z][A-Za-z ]*$/.test(key) ? key : undefined,
       value: colon === -1 ? "" : line.slice(colon + 2),
       line: index + 1,
     });

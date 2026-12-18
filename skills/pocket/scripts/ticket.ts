@@ -126,9 +126,9 @@ function includes<T extends string>(list: readonly T[], value: string): value is
 }
 
 /** Spellings of "no blockers" the legacy set reads as `none`. */
-const NONE_SPELLINGS = /^(?:(?:none|None)\.?|(?:none|None) \(.*\)|—|)$/;
-/** One prose blocker item: a number, then optionally a title in brackets or after a dash. */
-const PROSE_ITEM = /^(\d+)(?:\s*\(.*\)|\s+[—–-]\s+(?!\d).*)?$/;
+const NONE_SPELLINGS = /^(?:(?:none|None)(?: \(.*\))?\.?|—|)$/;
+/** One prose blocker item: a number, then optionally a title in brackets and prose after a dash. */
+const PROSE_ITEM = /^(\d+)(?:\s*\(.*\))?(?:\s+[—–-]\s+(?!\d).*)?$/;
 
 /** Split at commas and semicolons outside brackets. */
 function proseItems(value: string): string[] {
