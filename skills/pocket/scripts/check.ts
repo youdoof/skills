@@ -3,8 +3,8 @@ import { join, relative } from "node:path";
 import type { Command } from "./command.ts";
 import { currentEffort } from "./effort.ts";
 import { EXIT } from "./errors.ts";
-import { ticketNumber } from "./graph.ts";
-import { readEffort, type TicketFile } from "./ticket.ts";
+import { claimedBy, ticketNumber } from "./graph.ts";
+import { KEYS, readEffort, type Ticket, type TicketFile } from "./ticket.ts";
 
 export type Severity = "error" | "warning";
 
@@ -17,6 +17,17 @@ export const FINDINGS = {
   "self-block": { severity: "error", fixable: false },
   cycle: { severity: "error", fixable: false },
   "duplicate-number": { severity: "error", fixable: false },
+  unparseable: { severity: "error", fixable: false },
+  "unknown-key": { severity: "error", fixable: false },
+  "bad-key-order": { severity: "error", fixable: false },
+  "closed-with-role": { severity: "error", fixable: false },
+  "closed-with-claim": { severity: "error", fixable: false },
+  "missing-answer": { severity: "error", fixable: false },
+  "closed-date": { severity: "error", fixable: false },
+  "closing-target": { severity: "error", fixable: false },
+  "blocker-order": { severity: "warning", fixable: false },
+  "stale-claim": { severity: "warning", fixable: false },
+  "missing-created": { severity: "warning", fixable: false },
 } as const satisfies Record<string, { severity: Severity; fixable: boolean }>;
 
 export type Code = keyof typeof FINDINGS;
@@ -54,7 +65,8 @@ warnings alone exit 0. With no effort, checks the one holding the cwd (or -e).
 `;
 
 interface HeaderLine {
-  key: string;
+  /** Undefined for a line with no `: `. */
+  key: string | undefined;
   value: string;
   /** 1-based line number in the file. */
   line: number;
@@ -73,7 +85,7 @@ function headerLines(text: string): HeaderLine[] {
     if (line.trim() === "") break;
     const colon = line.indexOf(": ");
     header.push({
-      key: colon === -1 ? line : line.slice(0, colon),
+      key: colon === -1 ? undefined : line.slice(0, colon),
       value: colon === -1 ? "" : line.slice(colon + 2),
       line: index + 1,
     });
@@ -199,11 +211,111 @@ function checkGraph(tickets: readonly TicketFile[], texts: ReadonlyMap<string, s
   return findings;
 }
 
+const STALE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Reader failures that the header findings already report. */
+const COVERED_REASONS = /unknown key|out of order|^duplicate ticket number$/;
+
+/** Unknown keys and keys out of the fixed order, from the raw header. */
+function checkHeader(t: TicketFile, header: readonly HeaderLine[]): Raw[] {
+  const findings: Raw[] = [];
+  const at = (line: number) => ({ ticket: t.number, file: t.file, line });
+  let latest: { key: string; position: number } | undefined;
+  for (const { key, line } of header) {
+    if (key === undefined) continue;
+    const position = (KEYS as readonly string[]).indexOf(key);
+    if (position === -1) {
+      findings.push({ code: "unknown-key", ...at(line), message: `unknown key ${key}` });
+      continue;
+    }
+    if (latest !== undefined && position < latest.position) {
+      findings.push({
+        code: "bad-key-order",
+        ...at(line),
+        message: `${key} comes after ${latest.key} (order: ${KEYS.join(", ")})`,
+      });
+      continue;
+    }
+    latest = { key, position };
+  }
+  if (!t.parsed && !COVERED_REASONS.test(t.reason)) {
+    const match = /^line (\d+): (.*)$/.exec(t.reason);
+    findings.push({
+      code: "unparseable",
+      ticket: t.number,
+      file: t.file,
+      line: match?.[1] === undefined ? null : Number(match[1]),
+      message: `unparseable: ${match?.[2] ?? t.reason}`,
+    });
+  }
+  return findings;
+}
+
+/** Field rules the reader leaves to check, on a ticket it could read. */
+function checkFields(t: Ticket, header: readonly HeaderLine[], now: Date): Raw[] {
+  const findings: Raw[] = [];
+  const add = (code: Code, key: string | null, message: string): void => {
+    findings.push({
+      code,
+      ticket: t.number,
+      file: t.file,
+      line: key === null ? null : lineOf(header, key),
+      message,
+    });
+  };
+  const open = t.status === "open";
+  if (!open && t.role !== undefined)
+    add("closed-with-role", "Role", `Role ${t.role} on a closed ticket`);
+  if (!open && t.claim !== undefined) {
+    add(
+      "closed-with-claim",
+      "Claim",
+      `Claim on a closed ticket (${t.claim.human} [${t.claim.session}])`,
+    );
+  }
+  if (!open && !/^## Answer[ \t]*$/m.test(t.rest)) {
+    add("missing-answer", null, `closed (${t.status}) with no ## Answer section`);
+  }
+  if (open && t.closed !== undefined) add("closed-date", "Closed", "Closed on an open ticket");
+  if (!open && t.closed === undefined) {
+    add("closed-date", null, `closed (${t.status}) with no Closed date`);
+  }
+  for (const [key, status, value] of [
+    ["Superseded by", "superseded", t.supersededBy],
+    ["Moved to", "moved", t.movedTo],
+  ] as const) {
+    if (t.status === status && value === undefined)
+      add("closing-target", null, `${status} with no ${key}`);
+    if (t.status !== status && value !== undefined) {
+      add("closing-target", key, `${key} on a ticket that is ${t.status}`);
+    }
+  }
+  // The reader sorts and deduplicates blockers; compare with what is written.
+  const written = header.find((h) => h.key === "Blocked by")?.value ?? "none";
+  if (written !== "none" && written.split(", ").map(Number).join() !== t.blockedBy.join()) {
+    add(
+      "blocker-order",
+      "Blocked by",
+      `Blocked by should read ${t.blockedBy.map(ticketNumber).join(", ")}`,
+    );
+  }
+  if (t.claim !== undefined && now.getTime() - t.claim.time.getTime() > STALE_MS) {
+    add("stale-claim", "Claim", claimedBy(t.claim, now));
+  }
+  if (t.created === undefined) add("missing-created", null, "no Created date");
+  return findings;
+}
+
 /** Every finding for one effort directory, in file then line order. */
-export function checkEffort(dir: string, label: string): Finding[] {
+export function checkEffort(dir: string, label: string, now: Date): Finding[] {
   const tickets = readEffort(dir);
   const texts = new Map(tickets.map((t) => [t.file, readFileSync(join(dir, t.file), "utf8")]));
   const raw = [...checkGraph(tickets, texts)];
+  for (const t of tickets) {
+    const header = headerLines(texts.get(t.file) ?? "");
+    raw.push(...checkHeader(t, header));
+    if (t.parsed) raw.push(...checkFields(t, header, now));
+  }
   return raw
     .map(({ code, ticket, file, line, message }) => ({
       severity: FINDINGS[code].severity,
@@ -241,7 +353,7 @@ export const checkCommand: Command = {
     const given = positionals.length > 0 ? positionals : [global.effort];
     const findings = given.flatMap((arg) => {
       const dir = currentEffort(options.cwd, arg, "check");
-      return checkEffort(dir, arg ?? (relative(options.cwd, dir) || "."));
+      return checkEffort(dir, arg ?? (relative(options.cwd, dir) || "."), options.now);
     });
     const errors = findings.filter((f) => f.severity === "error").length;
     const warnings = findings.length - errors;

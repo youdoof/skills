@@ -27,6 +27,37 @@ void test("an unknown blocker is an error: one line per finding, then counts, ex
   });
 });
 
+void test("a ticket unreadable only for a header key reports that key, not unparseable", async (t) => {
+  const root = tree(t, {
+    "issues/11-fence.md":
+      "# Fence\nStatus: open\nBlocked by: none\nOwner: Pat\nCreated: 2026-12-01\n\nBody.\n",
+  });
+  const result = await pocket(["check"], { cwd: root });
+  assert.deepEqual(result, {
+    stdout:
+      "issues/11-fence.md:4: error unknown-key: unknown key Owner\n" +
+      "check: 1 error, 0 warnings\n",
+    stderr: "",
+    code: 1,
+  });
+});
+
+void test("warnings alone exit 0", async (t) => {
+  const root = tree(t, {
+    "issues/01-lawn.md": "# Lawn\nStatus: open\nBlocked by: none\n\nBody.\n",
+  });
+  const result = await pocket(["check"], { cwd: root });
+  assert.deepEqual(result, {
+    stdout:
+      "issues/01-lawn.md: warning missing-created: no Created date\n" +
+      "check: 0 errors, 1 warning\n",
+    stderr: "",
+    code: 0,
+  });
+});
+
+const ANSWER = "## Answer\n\nDone.\n";
+
 interface Expected {
   severity: "error" | "warning";
   ticket: number | null;
@@ -128,6 +159,238 @@ const cases: Case[] = [
         file: "issues/06-paint.md",
         line: null,
         message: "ticket number 06 is also used by issues/006-varnish.md",
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "closed-with-role",
+    name: "a Role left on a closed ticket",
+    files: {
+      "issues/07-gate.md": ticket({
+        title: "Gate",
+        role: "ready-for-agent",
+        status: "resolved",
+        body: ANSWER,
+      }),
+    },
+    expect: [
+      {
+        severity: "error",
+        ticket: 7,
+        file: "issues/07-gate.md",
+        line: 2,
+        message: "Role ready-for-agent on a closed ticket",
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "closed-with-claim",
+    name: "a Claim left on a closed ticket",
+    files: {
+      "issues/08-path.md": ticket({
+        title: "Path",
+        status: "wontfix",
+        claim: "Pat Doe [a1b2c3d4] 2026-12-17T09:00Z",
+        body: ANSWER,
+      }),
+    },
+    expect: [
+      {
+        severity: "error",
+        ticket: 8,
+        file: "issues/08-path.md",
+        line: 4,
+        message: "Claim on a closed ticket (Pat Doe [a1b2c3d4])",
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "missing-answer",
+    name: "a closed ticket with no ## Answer",
+    files: {
+      "issues/09-pond.md": ticket({ title: "Pond", status: "resolved" }),
+      "issues/10-well.md": ticket({ title: "Well", status: "resolved", body: ANSWER }),
+    },
+    expect: [
+      {
+        severity: "error",
+        ticket: 9,
+        file: "issues/09-pond.md",
+        line: null,
+        message: "closed (resolved) with no ## Answer section",
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "unknown-key",
+    name: "a header key outside the format",
+    files: {
+      "issues/11-fence.md":
+        "# Fence\nStatus: open\nBlocked by: none\nOwner: Pat\nCreated: 2026-12-01\n\nBody.\n",
+    },
+    expect: [
+      {
+        severity: "error",
+        ticket: 11,
+        file: "issues/11-fence.md",
+        line: 4,
+        message: "unknown key Owner",
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "bad-key-order",
+    name: "header keys out of the fixed order",
+    files: {
+      "issues/12-shed.md": "# Shed\nBlocked by: none\nStatus: open\nCreated: 2026-12-01\n\nBody.\n",
+    },
+    expect: [
+      {
+        severity: "error",
+        ticket: 12,
+        file: "issues/12-shed.md",
+        line: 3,
+        message:
+          "Status comes after Blocked by (order: Type, Role, Status, Superseded by, Moved to, Blocked by, Claim, Created, Closed)",
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "unparseable",
+    name: "a ticket the reader cannot read for another reason",
+    files: {
+      "issues/13-gate.md": "# Gate\nStatus: maybe\nBlocked by: none\n\nBody.\n",
+      "issues/14-arch.md": "# Arch\nStatus: open\nBlocked by: none\nnot a key line\n\nBody.\n",
+    },
+    expect: [
+      {
+        severity: "error",
+        ticket: 13,
+        file: "issues/13-gate.md",
+        line: null,
+        message: "unparseable: Status: unknown maybe",
+        fixable: false,
+      },
+      {
+        severity: "error",
+        ticket: 14,
+        file: "issues/14-arch.md",
+        line: 4,
+        message: 'unparseable: expected "Key: value"',
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "stale-claim",
+    name: "a claim older than 7 days",
+    files: {
+      "issues/15-old.md": ticket({ title: "Old", claim: "Pat Doe [a1b2c3d4] 2026-12-10T11:00Z" }),
+      "issues/16-recent.md": ticket({
+        title: "Recent",
+        claim: "Sam Roe [e5f6a7b8] 2026-12-12T09:00Z",
+      }),
+    },
+    expect: [
+      {
+        severity: "warning",
+        ticket: 15,
+        file: "issues/15-old.md",
+        line: 4,
+        message: "claimed by Pat Doe [a1b2c3d4] 8d ago",
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "missing-created",
+    name: "a ticket with no Created date",
+    files: { "issues/17-lawn.md": "# Lawn\nStatus: open\nBlocked by: none\n\nBody.\n" },
+    expect: [
+      {
+        severity: "warning",
+        ticket: 17,
+        file: "issues/17-lawn.md",
+        line: null,
+        message: "no Created date",
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "closed-date",
+    name: "Closed on an open ticket, or missing on a closed one",
+    files: {
+      "issues/18-open.md": ticket({ title: "Open", closed: "2026-12-10" }),
+      "issues/19-shut.md":
+        "# Shut\nStatus: resolved\nBlocked by: none\nCreated: 2026-12-01\n\n## Answer\n\nDone.\n",
+    },
+    expect: [
+      {
+        severity: "error",
+        ticket: 18,
+        file: "issues/18-open.md",
+        line: 5,
+        message: "Closed on an open ticket",
+        fixable: false,
+      },
+      {
+        severity: "error",
+        ticket: 19,
+        file: "issues/19-shut.md",
+        line: null,
+        message: "closed (resolved) with no Closed date",
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "closing-target",
+    name: "Superseded by or Moved to that does not match Status",
+    files: {
+      "issues/20-old.md": ticket({ title: "Old", status: "superseded", body: ANSWER }),
+      "issues/21-here.md": ticket({ title: "Here", movedTo: "elsewhere/22-there.md" }),
+    },
+    expect: [
+      {
+        severity: "error",
+        ticket: 20,
+        file: "issues/20-old.md",
+        line: null,
+        message: "superseded with no Superseded by",
+        fixable: false,
+      },
+      {
+        severity: "error",
+        ticket: 21,
+        file: "issues/21-here.md",
+        line: 3,
+        message: "Moved to on a ticket that is open",
+        fixable: false,
+      },
+    ],
+  },
+  {
+    code: "blocker-order",
+    name: "blockers not ascending and deduplicated",
+    files: {
+      "issues/01-a.md": ticket({ title: "A" }),
+      "issues/03-c.md": ticket({ title: "C" }),
+      "issues/04-d.md": ticket({ title: "D", blockedBy: "03, 01, 03" }),
+    },
+    expect: [
+      {
+        severity: "warning",
+        ticket: 4,
+        file: "issues/04-d.md",
+        line: 3,
+        message: "Blocked by should read 01, 03",
         fixable: false,
       },
     ],

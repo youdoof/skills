@@ -60,7 +60,7 @@ export interface Unparseable {
 export type TicketFile = Ticket | Unparseable;
 
 /** Header keys in their fixed order. */
-const KEYS = [
+export const KEYS = [
   "Type",
   "Role",
   "Status",
