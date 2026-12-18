@@ -1,4 +1,12 @@
-import { closeSync, existsSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  statSync,
+  unlinkSync,
+  writeSync,
+} from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 
@@ -30,8 +38,7 @@ export interface LockHolder {
 }
 
 export type LockOutcome =
-  | { acquired: true; release: () => void }
-  | { acquired: false; holder: LockHolder | undefined };
+  { acquired: true; release: () => void } | { acquired: false; holder: LockHolder | undefined };
 
 function pidAlive(pid: number): boolean {
   try {
@@ -113,7 +120,7 @@ function inspect(path: string, deps: LockDeps): Seen | undefined {
   const holder = parseHolder(text);
   const since = holder === undefined ? mtime : Date.parse(holder.time);
   const old = deps.now() - since >= STALE_MS;
-  const dead = holder !== undefined && holder.host === deps.host && !deps.isAlive(holder.pid);
+  const dead = holder?.host === deps.host && !deps.isAlive(holder.pid);
   return { text, holder, stale: old || dead };
 }
 

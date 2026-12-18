@@ -51,14 +51,30 @@ export const claimCommand: Command = {
     const { changed, result } = await writeEffort(effort, what, ({ tickets }) => {
       const ticket = target(tickets, n, what);
       if (ticket.status !== "open") {
-        throw new PocketError(what, `ticket is ${ticket.status}`, `pocket reopen ${label}`, EXIT.refused);
+        throw new PocketError(
+          what,
+          `ticket is ${ticket.status}`,
+          `pocket reopen ${label}`,
+          EXIT.refused,
+        );
       }
       const refreshed = ticket.claim?.session === holder.session;
       if (ticket.claim !== undefined && !refreshed) {
-        throw new PocketError(what, claimedBy(ticket.claim, options.now), "pocket frontier", EXIT.refused);
+        throw new PocketError(
+          what,
+          claimedBy(ticket.claim, options.now),
+          "pocket frontier",
+          EXIT.refused,
+        );
       }
       return {
-        changes: [{ kind: "ticket", ticket: { ...ticket, claim: { ...holder, time: now } }, action: "claimed" }],
+        changes: [
+          {
+            kind: "ticket",
+            ticket: { ...ticket, claim: { ...holder, time: now } },
+            action: "claimed",
+          },
+        ],
         result: { refreshed },
       };
     });

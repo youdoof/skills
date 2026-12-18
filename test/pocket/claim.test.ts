@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { ticket, tree } from "./fixtures.ts";
+import { ticket, tree, treeDigest } from "./fixtures.ts";
 import { pocket } from "./harness.ts";
 
 const SESSION_ENV = { CLAUDE_CODE_SESSION_ID: "a1b2c3d4-5e6f-7a8b-9c0d-ffffffffffff" };
@@ -37,4 +37,147 @@ void test("claim marks an unclaimed ticket with the Holder and a minute timestam
       "\n" +
       "## What to build\n\nTurn the soil.\n",
   );
+});
+
+void test("re-claiming your own claim refreshes its timestamp", async (t) => {
+  const root = tree(t, {
+    "issues/01-dig-beds.md": ticket({
+      title: "Dig the beds",
+      claim: "Pat Doe [a1b2c3d4] 2026-12-17T08:00Z",
+    }),
+  });
+  const result = await pocket(["claim", "01"], {
+    cwd: root,
+    env: SESSION_ENV,
+    gitName: "Pat Doe",
+    now: new Date("2026-12-18T12:00:00Z"),
+  });
+  assert.deepEqual(result, {
+    stdout: "claimed 01 (Pat Doe [a1b2c3d4], refreshed)\n",
+    stderr: "",
+    code: 0,
+  });
+  assert.match(
+    readFileSync(join(root, "issues/01-dig-beds.md"), "utf8"),
+    /\nClaim: Pat Doe \[a1b2c3d4\] 2026-12-18T12:00Z\n/,
+  );
+});
+
+void test("--as supplies the session and an unset git name writes -", async (t) => {
+  const root = tree(t, { "issues/01-dig-beds.md": ticket({ title: "Dig the beds" }) });
+  const result = await pocket(["claim", "1", "--as", "bot-7"], { cwd: root, env: SESSION_ENV });
+  assert.equal(result.stdout, "claimed 01 (- [bot-7])\n");
+  assert.match(
+    readFileSync(join(root, "issues/01-dig-beds.md"), "utf8"),
+    /\nClaim: - \[bot-7\] 2026-12-18T12:00Z\n/,
+  );
+});
+
+void test("with neither a session id nor --as, claim fails naming --as and writes nothing", async (t) => {
+  const root = tree(t, { "issues/01-dig-beds.md": ticket({ title: "Dig the beds" }) });
+  const before = treeDigest(root);
+  const result = await pocket(["claim", "1"], { cwd: root, gitName: "Pat Doe" });
+  assert.deepEqual(result, {
+    stdout: "",
+    stderr:
+      "pocket: claim: no session: CLAUDE_CODE_SESSION_ID is unset; pass --as <name>\n" +
+      "try: pocket claim 01 --as <name>\n",
+    code: 2,
+  });
+  assert.equal(treeDigest(root), before);
+});
+
+void test("a ticket another session holds is refused and the tree is byte-identical", async (t) => {
+  const root = tree(t, {
+    "issues/01-dig-beds.md": ticket({
+      title: "Dig the beds",
+      claim: "Sam Roe [e5f6a7b8] 2026-12-18T09:00Z",
+    }),
+  });
+  const before = treeDigest(root);
+  const result = await pocket(["claim", "1"], { cwd: root, env: SESSION_ENV, gitName: "Pat Doe" });
+  assert.equal(result.code, 1);
+  assert.equal(
+    result.stderr.split("\n")[0],
+    "pocket: claim 01: claimed by Sam Roe [e5f6a7b8] 3h ago",
+  );
+  assert.equal(treeDigest(root), before);
+});
+
+void test("claim --json reports the changed file and action", async (t) => {
+  const root = tree(t, { "issues/07-sow.md": ticket({ title: "Sow seeds" }) });
+  const result = await pocket(["claim", "7", "--json", "--as", "bot-7"], {
+    cwd: root,
+    gitName: "Pat Doe",
+  });
+  assert.equal(result.code, 0);
+  assert.deepEqual(JSON.parse(result.stdout), {
+    pocket: 1,
+    command: "claim",
+    ok: true,
+    warnings: [],
+    ticket: 7,
+    holder: { human: "Pat Doe", session: "bot-7" },
+    refreshed: false,
+    changed: [{ file: "issues/07-sow.md", action: "claimed" }],
+  });
+});
+
+void test("a claimed ticket drops off the frontier", async (t) => {
+  const root = tree(t, {
+    "issues/01-dig-beds.md": ticket({ title: "Dig the beds" }),
+    "issues/02-sow.md": ticket({ title: "Sow seeds" }),
+  });
+  await pocket(["claim", "1", "--as", "bot-7"], { cwd: root });
+  assert.equal((await pocket(["frontier"], { cwd: root })).stdout, "02  -  Sow seeds\n");
+});
+
+void test("the write is canonical: Blocked by ascending, deduplicated and padded; the body untouched", async (t) => {
+  const root = tree(t, {
+    "issues/05-water.md":
+      "# Water the beds  \nType: task\nStatus: open\nBlocked by: 4, 1, 4\n\nBody line\n\n## Notes\nno trailing newline",
+    "issues/01-a.md": ticket({ title: "A", status: "resolved" }),
+    "issues/04-b.md": ticket({ title: "B", status: "resolved" }),
+  });
+  const result = await pocket(["claim", "5", "--as", "bot-7"], { cwd: root, gitName: "Pat Doe" });
+  assert.equal(result.code, 0);
+  assert.equal(
+    readFileSync(join(root, "issues/05-water.md"), "utf8"),
+    "# Water the beds\nType: task\nStatus: open\nBlocked by: 01, 04\n" +
+      "Claim: Pat Doe [bot-7] 2026-12-18T12:00Z\n\nBody line\n\n## Notes\nno trailing newline",
+  );
+});
+
+void test("a write that would leave an invalid ticket is refused before touching disk", async (t) => {
+  const root = tree(t, {
+    "issues/01-odd.md": ticket({ title: "Odd", closed: "2026-12-10" }),
+  });
+  const before = treeDigest(root);
+  const result = await pocket(["claim", "1", "--as", "bot-7"], { cwd: root });
+  assert.equal(result.code, 1);
+  assert.equal(
+    result.stderr,
+    "pocket: claim 01: refusing to write issues/01-odd.md: Closed must be set exactly when not open\n" +
+      "try: pocket check\n",
+  );
+  assert.equal(treeDigest(root), before);
+});
+
+void test("claiming a closed ticket is refused", async (t) => {
+  const root = tree(t, { "issues/01-done.md": ticket({ title: "Done", status: "resolved" }) });
+  const before = treeDigest(root);
+  const result = await pocket(["claim", "1", "--as", "bot-7"], { cwd: root });
+  assert.equal(result.code, 1);
+  assert.equal(result.stderr.split("\n")[0], "pocket: claim 01: ticket is resolved");
+  assert.equal(treeDigest(root), before);
+});
+
+void test("an unknown ticket number is refused; a non-number is a usage error", async (t) => {
+  const root = tree(t, { "issues/01-a.md": ticket({ title: "A" }) });
+  const missing = await pocket(["claim", "9", "--as", "bot-7"], { cwd: root });
+  assert.equal(missing.code, 1);
+  assert.equal(missing.stderr.split("\n")[0], "pocket: claim 09: no ticket 09");
+  const bad = await pocket(["claim", "x1", "--as", "bot-7"], { cwd: root });
+  assert.equal(bad.code, 2);
+  assert.equal(bad.stderr.split("\n")[0], "pocket: claim: not a ticket number: x1");
 });

@@ -22,7 +22,8 @@ export function resolveHolder(
   what: string,
   retry: string,
 ): Holder {
-  const human = options.gitName?.()?.trim() || "-";
+  const name = options.gitName?.()?.trim() ?? "";
+  const human = name === "" ? "-" : name;
   if (global.as !== undefined) {
     if (!/^[^\s[\]]+$/.test(global.as)) {
       throw usageError(what, "--as must be one word without brackets", `${retry} --as <name>`);
@@ -31,5 +32,9 @@ export function resolveHolder(
   }
   const session = options.env[SESSION_ENV]?.trim().slice(0, 8) ?? "";
   if (/^[^\s[\]]+$/.test(session)) return { human, session };
-  throw usageError(what, `no session: ${SESSION_ENV} is unset; pass --as <name>`, `${retry} --as <name>`);
+  throw usageError(
+    what,
+    `no session: ${SESSION_ENV} is unset; pass --as <name>`,
+    `${retry} --as <name>`,
+  );
 }

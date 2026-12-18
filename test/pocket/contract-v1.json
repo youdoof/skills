@@ -21,6 +21,12 @@
     "frontier": {
       "frontier": "array",
       "explanation": "array"
+    },
+    "claim": {
+      "ticket": "number",
+      "holder": "object",
+      "refreshed": "boolean",
+      "changed": "array"
     }
   }
 }
