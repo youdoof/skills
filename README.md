@@ -25,6 +25,12 @@ The other half of the pair. Before writing any code in an unfamiliar language, i
 
 Build the card once with `lang-ref-builder`, then this skill keeps every later edit inside it.
 
+## skills/pocket
+
+An unofficial add-on for [mattpocock/skills](https://github.com/mattpocock/skills): a zero-dependency CLI for its local-markdown issue tracker. `pocket frontier` answers "what can I take?" in one cheap call, and every header write (claim, resolve, close, comment, relabel, map index lines) is one atomic command run under a lock, validated before it writes. The skill ships a replacement `docs/agents/issue-tracker.md` that maps the verbs the upstream skills already use onto pocket commands, so those skills drive it unchanged.
+
+Install and repo setup are in [the skill](skills/pocket/SKILL.md).
+
 ## License
 
 [MIT](LICENSE)

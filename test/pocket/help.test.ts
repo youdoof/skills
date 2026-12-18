@@ -7,7 +7,7 @@ const CHEAT_SHEET = `pocket: local-markdown ticket tracker. Works on the effort 
 Core:
   pocket frontier [--mine]                  takeable tickets; --mine lists your claims
   pocket show <N>                           status line, then the ticket file
-  pocket claim <N> [--take-over]            claim before you start a ticket
+  pocket claim <N> [--take-over]            mark a ticket as yours
   pocket resolve <N> --gist "<line>"        answer on stdin or --answer-file; closes it
   pocket close <N> <reason> -m "<line>"     wontfix | out-of-scope | superseded <M> | moved <target>
   pocket comment <N> -m "<text>"            append a comment (or text on stdin)
