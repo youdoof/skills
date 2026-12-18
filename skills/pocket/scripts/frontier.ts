@@ -1,6 +1,6 @@
 import type { Command } from "./command.ts";
 import { currentEffort } from "./effort.ts";
-import { age, frontier, ticketNumber, type FrontierEntry } from "./graph.ts";
+import { claimedSince, frontier, ticketNumber, type FrontierEntry } from "./graph.ts";
 import { claimJson, holds, resolveHolder, type Holder } from "./holder.ts";
 import { readEffort, type Ticket, type TicketFile } from "./ticket.ts";
 
@@ -31,7 +31,7 @@ function mineLines(held: readonly Ticket[], now: Date): string {
   const rows = held.map((t) => [
     ticketNumber(t.number),
     t.type ?? t.role ?? "-",
-    t.claim === undefined ? "" : `claimed ${age(t.claim.time, now)} ago`,
+    t.claim === undefined ? "" : claimedSince(t.claim, now),
     t.title,
   ]);
   const widths = [0, 1, 2].map((column) => Math.max(...rows.map((r) => (r[column] ?? "").length)));
