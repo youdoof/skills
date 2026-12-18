@@ -50,6 +50,10 @@ const invocations: Record<string, (t: TestContext) => Promise<string>> = {
     const root = tree(t, { "issues/01-one.md": ticket({ title: "One" }) });
     return (await pocket(["new", "Two", "--json"], { cwd: root, stdin: "Body.\n" })).stdout;
   },
+  set: async (t) => {
+    const root = tree(t, { "issues/01-one.md": ticket({ title: "One" }) });
+    return (await pocket(["set", "1", "--role", "needs-info", "--json"], { cwd: root })).stdout;
+  },
 };
 
 function listEffort(t: TestContext): string {

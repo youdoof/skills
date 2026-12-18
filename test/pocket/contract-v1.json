@@ -47,6 +47,11 @@
       "ticket": "number",
       "file": "string",
       "changed": "array"
+    },
+    "set": {
+      "ticket": "number",
+      "updated": "array",
+      "changed": "array"
     }
   },
   "listTicket": {
