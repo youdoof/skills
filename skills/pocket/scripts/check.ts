@@ -4,7 +4,9 @@ import type { Command } from "./command.ts";
 import { currentEffort, effortName } from "./effort.ts";
 import { EXIT } from "./errors.ts";
 import { claimedBy, ticketNumber } from "./graph.ts";
-import { FILENAME, KEYS, readEffort, type Ticket, type TicketFile } from "./ticket.ts";
+import { writeEffort, type Changed } from "./store.ts";
+import { FILENAME, KEYS, readEffort, readTicket, type Ticket, type TicketFile } from "./ticket.ts";
+import { writeTicket } from "./writer.ts";
 
 export type Severity = "error" | "warning";
 
@@ -32,6 +34,7 @@ export const FINDINGS = {
   "missing-map-heading": { severity: "warning", fixable: false },
   "misspelled-map-heading": { severity: "warning", fixable: false },
   "missing-decision-pointer": { severity: "warning", fixable: false },
+  "numbered-title": { severity: "warning", fixable: true },
 } as const satisfies Record<string, { severity: Severity; fixable: boolean }>;
 
 export type Code = keyof typeof FINDINGS;
@@ -57,13 +60,30 @@ interface Raw {
   file: string;
   line: number | null;
   message: string;
+  /** False when `--fix` cannot repair this one, whatever its code says (an unparseable ticket). */
+  fixable?: false;
 }
 
-const USAGE = `usage: pocket check [effort...] [--json]
+function isCode(code: string): code is Code {
+  return Object.hasOwn(FINDINGS, code);
+}
+
+/** The legacy shapes the reader accepted, as findings. */
+function checkLegacy(t: Ticket): Raw[] {
+  return (t.legacy ?? []).map(({ code, line, message }) => {
+    if (!isCode(code)) throw new Error(`unregistered legacy code ${code}`);
+    return { code, ticket: t.number, file: t.file, line, message };
+  });
+}
+
+const USAGE = `usage: pocket check [effort...] [--fix] [--json]
 
 Validate efforts after hand edits. Each finding is one line,
 <file>:<line>: <severity> <code>: <message>, then a count. Errors exit 1;
 warnings alone exit 0. With no effort, checks the one holding the cwd (or -e).
+
+  --fix   rewrite legacy shapes canonically (the fixable findings) and
+          nothing else, then report what is left. Never invents a date.
 
 --json findings are {severity, code, effort, ticket, file, line, message, fixable}.
 `;
@@ -416,11 +436,11 @@ export function checkEffort(dir: string, name: string, now: Date): Finding[] {
   for (const t of tickets) {
     const header = headerLines(texts.get(t.file) ?? "");
     raw.push(...checkHeader(t, header));
-    if (t.parsed) raw.push(...checkFields(t, header, now));
+    if (t.parsed) raw.push(...checkLegacy(t), ...checkFields(t, header, now));
   }
   raw.push(...checkMap(dir, tickets));
   return raw
-    .map(({ code, ticket, file, line, message }) => ({
+    .map(({ code, ticket, file, line, message, fixable }) => ({
       severity: FINDINGS[code].severity,
       code,
       effort: name,
@@ -428,7 +448,7 @@ export function checkEffort(dir: string, name: string, now: Date): Finding[] {
       file,
       line,
       message,
-      fixable: FINDINGS[code].fixable,
+      fixable: fixable ?? FINDINGS[code].fixable,
     }))
     .sort(
       (a, b) =>
@@ -438,12 +458,39 @@ export function checkEffort(dir: string, name: string, now: Date): Finding[] {
     );
 }
 
+/**
+ * The canonical text for a ticket read through the legacy set, or undefined
+ * when there is nothing to fix or the rewrite would not read back cleanly.
+ * Only the legacy shapes change: other errors stay for a human.
+ */
+function fixedText(t: TicketFile): string | undefined {
+  if (!t.parsed || (t.legacy ?? []).length === 0) return undefined;
+  const text = writeTicket(t);
+  const back = readTicket(t.number, t.file, text);
+  if (!back.parsed || (back.legacy ?? []).length > 0 || writeTicket(back) !== text) {
+    return undefined;
+  }
+  return text;
+}
+
+/** Rewrite every legacy ticket in one effort canonically, under the effort lock. */
+async function fixEffort(dir: string): Promise<Changed[]> {
+  const { changed } = await writeEffort(dir, "check --fix", ({ tickets }) => ({
+    changes: tickets.flatMap((t) => {
+      const text = fixedText(t);
+      return text === undefined ? [] : [{ kind: "text", file: t.file, text, action: "fixed" }];
+    }),
+    result: undefined,
+  }));
+  return changed;
+}
+
 function plural(count: number, word: string): string {
   return `${String(count)} ${word}${count === 1 ? "" : "s"}`;
 }
 
 /** A finding's place for text output: its file from the cwd (absolute outside it), and line. */
-function location(cwd: string, dir: string, f: Finding): string {
+function location(cwd: string, dir: string, f: Pick<Finding, "file" | "line">): string {
   const full = join(dir, f.file);
   const path = relative(cwd, full);
   const file = path.startsWith("..") || isAbsolute(path) ? full : path.split(sep).join("/");
@@ -453,30 +500,39 @@ function location(cwd: string, dir: string, f: Finding): string {
 export const checkCommand: Command = {
   name: "check",
   usage: USAGE,
-  flags: [],
+  flags: [{ name: "--fix", takesValue: false }],
   positionals: { min: 0, max: Number.POSITIVE_INFINITY },
-  run: ({ options, global, positionals }) => {
+  run: async ({ options, global, positionals, flags }) => {
     const given = positionals.length > 0 ? positionals : [global.effort];
+    const dirs = given.map((arg) => currentEffort(options.cwd, arg, "check", options.env));
     const lines: string[] = [];
-    const findings = given.flatMap((arg) => {
-      const dir = currentEffort(options.cwd, arg, "check", options.env);
-      const found = checkEffort(dir, effortName(dir, options.cwd, options.env), options.now);
+    const changed: (Changed & { effort: string })[] = [];
+    const findings: Finding[] = [];
+    for (const dir of dirs) {
+      const name = effortName(dir, options.cwd, options.env);
+      if (flags.has("--fix")) {
+        for (const c of await fixEffort(dir)) {
+          changed.push({ effort: name, ...c });
+          lines.push(`fixed ${location(options.cwd, dir, { file: c.file, line: null })}\n`);
+        }
+      }
+      const found = checkEffort(dir, name, options.now);
       for (const f of found) {
         lines.push(`${location(options.cwd, dir, f)}: ${f.severity} ${f.code}: ${f.message}\n`);
       }
-      return found;
-    });
+      findings.push(...found);
+    }
     const errors = findings.filter((f) => f.severity === "error").length;
     const warnings = findings.length - errors;
     const summary =
       findings.length === 0
         ? "check: no findings\n"
         : `check: ${plural(errors, "error")}, ${plural(warnings, "warning")}\n`;
-    return Promise.resolve({
+    return {
       text: lines.join("") + summary,
-      data: { findings, counts: { error: errors, warning: warnings } },
+      data: { findings, counts: { error: errors, warning: warnings }, changed },
       warnings: [],
       exitCode: errors > 0 ? EXIT.refused : EXIT.ok,
-    });
+    };
   },
 };

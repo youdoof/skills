@@ -68,7 +68,8 @@
     },
     "check": {
       "findings": "array",
-      "counts": "object"
+      "counts": "object",
+      "changed": "array"
     }
   },
   "listTicket": {

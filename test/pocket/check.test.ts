@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { FINDINGS, type Finding } from "../../skills/pocket/scripts/check.ts";
 import { ticket, tree } from "./fixtures.ts";
 import { pocket } from "./harness.ts";
+import { rows as legacyRows } from "./legacy-rows.ts";
 
 void test("check on a clean effort reports no findings and exits 0", async (t) => {
   const root = tree(t, {
@@ -575,7 +576,7 @@ for (const { code, name, files, expect } of cases) {
 }
 
 void test("every registered finding code has a case that triggers it", () => {
-  const covered = new Set(cases.map((c) => c.code));
+  const covered = new Set([...cases.map((c) => c.code), ...legacyRows.flatMap((r) => r.codes)]);
   assert.deepEqual(
     Object.keys(FINDINGS).filter((code) => !covered.has(code)),
     [],

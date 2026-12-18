@@ -21,7 +21,19 @@ export interface Claim {
   time: Date;
 }
 
-/** A ticket the strict reader understood. */
+/**
+ * A legacy shape the reader accepted: a warning for check, rewritten
+ * canonically by `check --fix` and by any other write. `code` is a check
+ * finding code.
+ */
+export interface Legacy {
+  code: string;
+  /** 1-based line, or null when the shape is a missing line. */
+  line: number | null;
+  message: string;
+}
+
+/** A ticket the reader understood, strictly or through the legacy set. */
 export interface Ticket {
   parsed: true;
   number: number;
@@ -52,6 +64,8 @@ export interface Ticket {
    * header and the body. The writer appends it unchanged.
    */
   rest: string;
+  /** Legacy shapes found while reading; empty or absent for a canonical file. */
+  legacy?: Legacy[];
 }
 
 /** A ticket file the reader could not read. Counts as blocking. */
@@ -134,9 +148,16 @@ function parse(number: number, file: string, text: string): Ticket {
   /** Offset just past line `count - 1`'s newline. */
   const offsetOfLine = (count: number): number =>
     lines.slice(0, count).reduce((sum, line) => sum + line.length + 1, 0);
+  const legacy: Legacy[] = [];
   const h1 = lines[0] ?? "";
   if (!h1.startsWith("# ") || h1.slice(2).trim() === "") {
     throw new ReadError('line 1: expected "# <title>"');
+  }
+  let title = h1.slice(2).trim();
+  const numbered = /^\d+(?:: | — |\. )(.*)$/.exec(title)?.[1]?.trim();
+  if (numbered !== undefined && numbered !== "") {
+    legacy.push({ code: "numbered-title", line: 1, message: `title prefix dropped: # ${title}` });
+    title = numbered;
   }
   // The header is the first block after the title: on the next line or after
   // exactly one blank line. It ends at the first blank line after it starts.
@@ -179,7 +200,7 @@ function parse(number: number, file: string, text: string): Ticket {
     parsed: true,
     number,
     file,
-    title: h1.slice(2).trim(),
+    title,
     headerGap: gap,
     type,
     role,
@@ -191,6 +212,7 @@ function parse(number: number, file: string, text: string): Ticket {
     created: header.get("Created"),
     closed: header.get("Closed"),
     rest: text.slice(Math.min(text.length, offsetOfLine(headerEnd))),
+    legacy,
   };
 }
 
