@@ -11,6 +11,7 @@ export function claimStamp(time: Date): string {
 }
 
 export function formatClaim(claim: Claim): string {
+  if (claim.time === undefined) return "unknown";
   return `${claim.human} [${claim.session}] ${claimStamp(claim.time)}`;
 }
 

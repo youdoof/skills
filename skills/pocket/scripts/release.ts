@@ -2,7 +2,7 @@ import type { Command } from "./command.ts";
 import { findTicket } from "./address.ts";
 import { target } from "./claim.ts";
 import { EXIT, PocketError } from "./errors.ts";
-import { age, ticketNumber } from "./graph.ts";
+import { claimedSince, holderOf, ticketNumber } from "./graph.ts";
 import { claimJson, claimedByOther, holds, resolveHolder } from "./holder.ts";
 import { writeEffort } from "./store.ts";
 
@@ -43,9 +43,7 @@ export const releaseCommand: Command = {
       };
     });
     const { claim, theirs } = result;
-    const was = theirs
-      ? ` (was ${claim.human} [${claim.session}], claimed ${age(claim.time, options.now)} ago)`
-      : "";
+    const was = theirs ? ` (was ${holderOf(claim)}, ${claimedSince(claim, options.now)})` : "";
     return {
       text: `released ${label}${was}\n`,
       warnings: [],

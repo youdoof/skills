@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { FINDINGS, type Finding } from "../../skills/pocket/scripts/check.ts";
 import { ticket, tree } from "./fixtures.ts";
 import { pocket } from "./harness.ts";
+import { rows as legacyRows } from "./legacy-rows.ts";
 
 void test("check on a clean effort reports no findings and exits 0", async (t) => {
   const root = tree(t, {
@@ -315,13 +316,13 @@ const cases: Case[] = [
     },
     expect: [
       {
-        severity: "error",
+        severity: "warning",
         ticket: 12,
         file: "issues/12-shed.md",
         line: 3,
         message:
           "Status comes after Blocked by (order: Type, Role, Status, Superseded by, Moved to, Blocked by, Claim, Created, Closed)",
-        fixable: false,
+        fixable: true,
       },
     ],
   },
@@ -455,7 +456,7 @@ const cases: Case[] = [
         file: "issues/04-d.md",
         line: 4,
         message: "Blocked by should read 01, 03",
-        fixable: false,
+        fixable: true,
       },
     ],
   },
@@ -575,7 +576,7 @@ for (const { code, name, files, expect } of cases) {
 }
 
 void test("every registered finding code has a case that triggers it", () => {
-  const covered = new Set(cases.map((c) => c.code));
+  const covered = new Set([...cases.map((c) => c.code), ...legacyRows.flatMap((r) => r.codes)]);
   assert.deepEqual(
     Object.keys(FINDINGS).filter((code) => !covered.has(code)),
     [],

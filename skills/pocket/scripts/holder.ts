@@ -56,18 +56,19 @@ export function claimedByOther(claim: Claim, now: Date, what: string, retry: str
 }
 
 /** A claim as `--json` reports it, with its age. */
+/** `session`, `time` and `age` are null for the legacy `Claim: unknown`. */
 export interface ClaimJson {
   human: string;
-  session: string;
-  time: string;
-  age: string;
+  session: string | null;
+  time: string | null;
+  age: string | null;
 }
 
 export function claimJson(claim: Claim, now: Date): ClaimJson {
   return {
     human: claim.human,
-    session: claim.session,
-    time: claimStamp(claim.time),
-    age: age(claim.time, now),
+    session: claim.session ?? null,
+    time: claim.time === undefined ? null : claimStamp(claim.time),
+    age: claim.time === undefined ? null : age(claim.time, now),
   };
 }

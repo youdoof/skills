@@ -117,7 +117,6 @@ void test("unknown blockers and unparseable tickets count as blocking and unpars
 void test("the strict reader leaves anything outside the canonical grammar unparseable", async (t) => {
   const cases: [string, string, string][] = [
     ["lowercase key", "# T\nstatus: open\nBlocked by: none\n", "line 2: unknown key status"],
-    ["key order", "# T\nBlocked by: none\nStatus: open\n", "line 3: Status out of order"],
     [
       "duplicate key",
       "# T\nStatus: open\nStatus: open\nBlocked by: none\n",
@@ -126,17 +125,20 @@ void test("the strict reader leaves anything outside the canonical grammar unpar
     ["no colon", "# T\nStatus open\nBlocked by: none\n", 'line 2: expected "Key: value"'],
     ["missing title", "Status: open\nBlocked by: none\n", 'line 1: expected "# <title>"'],
     ["missing Status", "# T\nBlocked by: none\n", "missing Status"],
-    ["missing Blocked by", "# T\nStatus: open\n", "missing Blocked by"],
-    ["legacy status", "# T\nStatus: claimed\nBlocked by: none\n", "Status: unknown claimed"],
     [
-      "legacy none",
-      "# T\nStatus: open\nBlocked by: None\n",
-      "Blocked by: not a ticket number: None",
+      "dated status",
+      "# T\nStatus: resolved 2026-12-01\nBlocked by: none\n",
+      "Status: unknown resolved 2026-12-01",
     ],
     [
-      "prose blockers",
-      "# T\nStatus: open\nBlocked by: 01 (the base)\n",
-      "Blocked by: not a ticket number: 01 (the base)",
+      "blocker range",
+      "# T\nStatus: open\nBlocked by: 01–03\n",
+      "Blocked by: not a ticket number: 01–03",
+    ],
+    [
+      "title-only blocker",
+      "# T\nStatus: open\nBlocked by: the base\n",
+      "Blocked by: not a ticket number: the base",
     ],
     ["unknown Type", "# T\nType: chore\nStatus: open\nBlocked by: none\n", "Type: unknown chore"],
     ["unknown Role", "# T\nRole: ready\nStatus: open\nBlocked by: none\n", "Role: unknown ready"],
@@ -156,9 +158,9 @@ void test("the strict reader leaves anything outside the canonical grammar unpar
       "Created: bad date 18/12/2026",
     ],
     [
-      "bold dialect",
+      "bold fields sharing a paragraph",
       "# T\n\n**Status:** open\n**Blocked by:** none\n",
-      'line 3: expected "Key: value"',
+      "line 3: **Status:** paragraph spans lines",
     ],
   ];
   for (const [name, text, reason] of cases) {

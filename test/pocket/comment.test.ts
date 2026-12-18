@@ -166,13 +166,13 @@ void test("comment --json reports the changed file and action", async (t) => {
 });
 
 void test("an unparseable ticket is refused and the tree is byte-identical", async (t) => {
-  const root = tree(t, { "issues/01-bad.md": "# Bad\nLabels: x\nStatus: open\n\nBody.\n" });
+  const root = tree(t, { "issues/01-bad.md": "# Bad\nOwner: x\nStatus: open\n\nBody.\n" });
   const before = treeDigest(root);
   const result = await pocket(["comment", "1", "-m", "Hi", "--as", "bot-7"], { cwd: root });
   assert.equal(result.code, 1);
   assert.equal(
     result.stderr.split("\n")[0],
-    "pocket: comment 1: issues/01-bad.md is unparseable: line 2: unknown key Labels",
+    "pocket: comment 1: issues/01-bad.md is unparseable: line 2: unknown key Owner",
   );
   assert.equal(treeDigest(root), before);
 });
