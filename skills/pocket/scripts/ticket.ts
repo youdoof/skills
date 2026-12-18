@@ -1,0 +1,193 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+export const TYPES = ["research", "prototype", "grilling", "task"] as const;
+export const ROLES = ["needs-triage", "needs-info", "ready-for-agent", "ready-for-human"] as const;
+export const CLOSING_REASONS = [
+  "resolved",
+  "wontfix",
+  "out-of-scope",
+  "superseded",
+  "moved",
+] as const;
+
+export type Role = (typeof ROLES)[number];
+export type Status = "open" | (typeof CLOSING_REASONS)[number];
+
+export interface Claim {
+  human: string;
+  session: string;
+  /** Claim time, minute precision, UTC. */
+  time: Date;
+}
+
+/** A ticket the strict reader understood. */
+export interface Ticket {
+  parsed: true;
+  number: number;
+  /** Path relative to the effort, e.g. `issues/07-slug.md`. */
+  file: string;
+  title: string;
+  type: string | undefined;
+  role: Role | undefined;
+  status: Status;
+  blockedBy: number[];
+  claim: Claim | undefined;
+}
+
+/** A ticket file the reader could not read. Counts as blocking. */
+export interface Unparseable {
+  parsed: false;
+  number: number;
+  file: string;
+  /** Why, e.g. `line 4: unknown key Labels`. */
+  reason: string;
+}
+
+export type TicketFile = Ticket | Unparseable;
+
+/** Header keys in their fixed order. */
+const KEYS = [
+  "Type",
+  "Role",
+  "Status",
+  "Superseded by",
+  "Moved to",
+  "Blocked by",
+  "Claim",
+  "Created",
+  "Closed",
+] as const;
+type Key = (typeof KEYS)[number];
+
+const FILENAME = /^(\d+)-(.+)\.md$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const CLAIM = /^(.+) \[([^\]\s]+)\] (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z)$/;
+
+class ReadError extends Error {}
+
+function includes<T extends string>(list: readonly T[], value: string): value is T {
+  return (list as readonly string[]).includes(value);
+}
+
+function parseBlockers(value: string): number[] {
+  if (value === "none") return [];
+  const numbers = value.split(", ").map((item) => {
+    if (!/^\d+$/.test(item)) throw new ReadError(`Blocked by: not a ticket number: ${item}`);
+    return Number(item);
+  });
+  return [...new Set(numbers)].sort((a, b) => a - b);
+}
+
+function parseClaim(value: string): Claim {
+  const match = CLAIM.exec(value);
+  const [, human, session, stamp] = match ?? [];
+  if (human === undefined || session === undefined || stamp === undefined) {
+    throw new ReadError(`Claim: expected "<human> [<session>] <YYYY-MM-DDTHH:MMZ>"`);
+  }
+  const time = new Date(stamp);
+  if (Number.isNaN(time.getTime())) throw new ReadError(`Claim: bad timestamp ${stamp}`);
+  return { human, session, time };
+}
+
+function readHeader(lines: readonly string[]): Map<Key, string> {
+  const header = new Map<Key, string>();
+  let last = -1;
+  for (const [index, line] of lines.entries()) {
+    const at = `line ${String(index + 2)}`;
+    const colon = line.indexOf(": ");
+    const key = colon === -1 ? line : line.slice(0, colon);
+    if (colon === -1) throw new ReadError(`${at}: expected "Key: value"`);
+    if (!includes(KEYS, key)) throw new ReadError(`${at}: unknown key ${key}`);
+    if (header.has(key)) throw new ReadError(`${at}: duplicate key ${key}`);
+    const position = KEYS.indexOf(key);
+    if (position < last) throw new ReadError(`${at}: ${key} out of order`);
+    last = position;
+    header.set(key, line.slice(colon + 2));
+  }
+  return header;
+}
+
+function parse(number: number, file: string, text: string): Ticket {
+  const lines = text.split("\n");
+  const h1 = lines[0] ?? "";
+  if (!h1.startsWith("# ") || h1.slice(2).trim() === "") {
+    throw new ReadError('line 1: expected "# <title>"');
+  }
+  const end = lines.findIndex((line, index) => index > 0 && line.trim() === "");
+  const header = readHeader(lines.slice(1, end === -1 ? lines.length : end));
+
+  const type = header.get("Type");
+  if (type !== undefined && !includes(TYPES, type)) throw new ReadError(`Type: unknown ${type}`);
+  const role = header.get("Role");
+  if (role !== undefined && !includes(ROLES, role)) throw new ReadError(`Role: unknown ${role}`);
+  if (type !== undefined && role !== undefined) throw new ReadError("Type and Role together");
+
+  const status = header.get("Status");
+  if (status === undefined) throw new ReadError("missing Status");
+  if (status !== "open" && !includes(CLOSING_REASONS, status)) {
+    throw new ReadError(`Status: unknown ${status}`);
+  }
+  const superseded = header.get("Superseded by");
+  if (superseded !== undefined && !/^\d+$/.test(superseded)) {
+    throw new ReadError(`Superseded by: not a ticket number: ${superseded}`);
+  }
+  if (header.get("Moved to") === "") throw new ReadError("Moved to: empty");
+
+  const blockers = header.get("Blocked by");
+  if (blockers === undefined) throw new ReadError("missing Blocked by");
+  const claim = header.get("Claim");
+
+  for (const key of ["Created", "Closed"] as const) {
+    const date = header.get(key);
+    if (date !== undefined && !DATE.test(date)) throw new ReadError(`${key}: bad date ${date}`);
+  }
+
+  return {
+    parsed: true,
+    number,
+    file,
+    title: h1.slice(2).trim(),
+    type,
+    role,
+    status,
+    blockedBy: parseBlockers(blockers),
+    claim: claim === undefined ? undefined : parseClaim(claim),
+  };
+}
+
+/** Read one ticket file's text. Never throws: what it can't read is unparseable. */
+export function readTicket(number: number, file: string, text: string): TicketFile {
+  try {
+    return parse(number, file, text);
+  } catch (error) {
+    if (error instanceof ReadError) return { parsed: false, number, file, reason: error.message };
+    throw error;
+  }
+}
+
+/** Every `<N>-<slug>.md` in the effort's `issues/`, in number order. */
+export function readEffort(effort: string): TicketFile[] {
+  let names: string[];
+  try {
+    names = readdirSync(join(effort, "issues"));
+  } catch {
+    return [];
+  }
+  const tickets: TicketFile[] = [];
+  for (const name of names) {
+    const match = FILENAME.exec(name);
+    if (match?.[1] === undefined) continue;
+    const file = `issues/${name}`;
+    tickets.push(readTicket(Number(match[1]), file, readFileSync(join(effort, file), "utf8")));
+  }
+  const counts = new Map<number, number>();
+  for (const t of tickets) counts.set(t.number, (counts.get(t.number) ?? 0) + 1);
+  return tickets
+    .map((t): TicketFile =>
+      (counts.get(t.number) ?? 0) > 1
+        ? { parsed: false, number: t.number, file: t.file, reason: "duplicate ticket number" }
+        : t,
+    )
+    .sort((a, b) => a.number - b.number || a.file.localeCompare(b.file));
+}

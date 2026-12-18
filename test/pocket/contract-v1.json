@@ -17,6 +17,10 @@
   "commands": {
     "help": {
       "text": "string"
+    },
+    "frontier": {
+      "frontier": "array",
+      "explanation": "array"
     }
   }
 }
