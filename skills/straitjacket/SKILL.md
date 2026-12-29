@@ -33,7 +33,7 @@ All four converge on the same fitting sequence.
 2. Verify passes on the real codebase
 3. Enforcers wired: CI calling verify where a host exists, with the final report naming the branch-protection step the user must take to require it; a pre-commit hook running all of verify where none does
 4. Ratchet checks wired and demonstrated red (baseline growth, loosened gate config, lowered threshold)
-5. Instruction layer written: every line of the card passes its test, and everything else about the gates is in the gates doc
+5. Instruction layer written: every line of the card passes its test, and everything else about the gates is in the gates doc. The final report says where that doc is, and that it can move if the card's pointer moves with it
 6. Every inventory row is either fully met or has a ledger entry with a route to zero, and the ledger holds nothing else
 
 When verify cannot go green on the real codebase even with a baseline, stop and report the blocker.
@@ -64,7 +64,10 @@ The target, always, for every project, no per-project debate:
 Two places, split by when they are read:
 
 - **The card**: a short section in `AGENTS.md` / `CLAUDE.md`, loaded into every session. A line belongs here when an agent needs it *before* any gate runs: the verify command, which extra check a change calls for, hook setup after a clone, the ratchet rule, the conventions gates can't catch, and the pointer to the gates doc.
-- **The gates doc**: one file for everything else about the gates, ledger included, opened when a gate fails in a way its message doesn't explain, or when gates change. It goes where the repo already keeps docs for agents, else `docs/agents/gates.md`. The card's pointer is how later sessions find it, wherever it lives.
+- **The gates doc**: one file for everything else about the gates, ledger included, opened when a gate fails in a way its message doesn't explain, or when gates change. The card's pointer is how later sessions find it, wherever it lives. Place it by the first that applies:
+  1. where the user asked for it
+  2. beside the repo's existing docs for agents or contributors
+  3. `docs/gates.md`, or `GATES.md` at the root when there is no `docs/` or `docs/` is published as a site
 
 A new gate costs the card at most one line. What a gate checks is already in its config, its script and its failure message; the gates doc adds only what those can't say.
 

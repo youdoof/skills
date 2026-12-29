@@ -15,7 +15,7 @@ Run `make verify` before calling a change done. After a fresh clone: `git config
 
 When a gate fails, fix the code. Loosening one (suppression, baseline, threshold, config, skipped test) needs the user's say-so and a reason beside it.
 
-Before adding or changing a gate, or when a failure message isn't enough, read `docs/agents/gates.md`. It also lists what is still loose.
+Before adding or changing a gate, or when a failure message isn't enough, read `docs/gates.md`. It also lists what is still loose.
 
 Conventions the gates cannot catch:
 - Tests come before the code they cover.
