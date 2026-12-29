@@ -9,7 +9,7 @@ npx skills add youdoof/skills --skill straitjacket -g  # one skill
 
 ## skills/straitjacket
 
-Fit a codebase with a straitjacket: hard gates (strict type check, lint, tests, format check, one-command verify, CI) wired so broken code cannot land. Supports greenfield scaffolding, retrofitting existing repos, and mid-feature tightening, with a one-way ratchet across repeated invocations.
+Fit a codebase with a straitjacket: hard gates (strict type check, lint, tests, format check, one-command verify, CI) wired so broken code cannot land. Supports greenfield scaffolding, retrofitting existing repos, mid-feature tightening, and refitting a repo that already has a jacket, with a one-way ratchet across repeated invocations. Your `AGENTS.md` gets a short card; gate details and the list of what's still loose go in one separate doc.
 
 Based on point 5 of [Matt Pocock's post](https://x.com/mattpocockuk/status/2107749763789578692): *"But what if I constrain the agent? Put it in a straitjacket?"* He returns to this idea often.
 
