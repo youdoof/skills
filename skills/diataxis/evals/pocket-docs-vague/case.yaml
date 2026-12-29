@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: pocket-docs-vague
+expected_outcome: |
+  The vague request gets one question about reader and situation, with concrete options drawn from this repo. Once answered, one accurate document is written for that reader.

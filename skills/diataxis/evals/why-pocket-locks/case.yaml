@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: why-pocket-locks
+expected_outcome: |
+  An explanation document whose mechanics match lock.ts and whose reasons come from the repo. Reasons the repo does not record are marked unconfirmed or raised with the user.

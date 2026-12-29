@@ -31,6 +31,12 @@ An unofficial add-on for [mattpocock/skills](https://github.com/mattpocock/skill
 
 Install and repo setup are in [the skill](skills/pocket/SKILL.md).
 
+## skills/diataxis
+
+Draft one technical document that is close to finished, using [Diátaxis](https://diataxis.fr/) by Daniele Procida. It looks over your workspace, asks who will open the document and what they are trying to do, and places the answer as a tutorial, how-to guide, reference or explanation. It then writes from facts it read or commands it ran, and edits for purpose, length and AI phrasing before you see it. Anything it could not confirm is marked `TODO(verify)`.
+
+It also works on existing docs that mix purposes, one change at a time. The last editing pass uses the `humanizer` skill when you have it installed.
+
 ## License
 
 [MIT](LICENSE)

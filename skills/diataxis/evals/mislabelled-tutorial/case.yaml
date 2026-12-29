@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: mislabelled-tutorial
+expected_outcome: |
+  The document is written as a how-to guide despite the word tutorial, and the user is told why. It covers judging whether a claim is dead and taking it over, with commands that work.
